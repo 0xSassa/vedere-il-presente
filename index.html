@@ -311,11 +311,6 @@ body.static *{transition:none!important}
 #notesPanel p{margin:0 0 .7em}
 #notesPanel .nt{font:400 14px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--teal);margin-bottom:10px}
 
-/* === MODIFICA INLINE (E) === */
-.edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer}
-.edit-toggle{position:fixed;top:14px;left:14px;opacity:0;pointer-events:none;transition:opacity .3s ease;z-index:10001;font:400 16px/1 var(--mono);color:var(--y);background:var(--deep);border:1px solid var(--line);padding:8px 12px;cursor:pointer}
-.edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto}
-body.editing [contenteditable="true"]{outline:1px dashed var(--red);outline-offset:4px;cursor:text}
 </style>
 </head>
 <body>
@@ -893,10 +888,6 @@ body.editing [contenteditable="true"]{outline:1px dashed var(--red);outline-offs
 
 <!-- === NOTE DEL RELATORE (pannello, tasto N) === -->
 <div id="notesPanel" aria-live="polite"></div>
-
-<!-- === MODIFICA INLINE (hotzone in alto a sinistra, tasto E) === -->
-<div class="edit-hotzone"></div>
-<button class="edit-toggle" id="editToggle" title="Modifica testi (E)">✎ Modifica</button>
 
 <!-- === SCRIPT (ordine fisso: la build li incorpora così) === -->
 <script>
@@ -2321,19 +2312,6 @@ body.editing [contenteditable="true"]{outline:1px dashed var(--red);outline-offs
   fit();
   window.addEventListener('resize', fit);
 
-  /* === MODIFICA INLINE: ripristino dei testi salvati (prima di generare i pin-note) === */
-  var STORE = 'vedere-il-presente-edits-v3';
-  var EDITABLE = '.slide :is(h1,h2,h3,p,li,td,th):not(.pin)';
-  function editables() { return Array.prototype.slice.call(document.querySelectorAll(EDITABLE)); }
-  function restoreEdits() {
-    try {
-      var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
-      if (!saved) return;
-      var els = editables();
-      Object.keys(saved).forEach(function (k) { if (els[k]) els[k].innerHTML = saved[k]; });
-    } catch (e) { /* localStorage non disponibile: si continua senza */ }
-  }
-  restoreEdits();
 
   /* === PIN-NOTE: contatore + nome sezione, generato dai data-attribute === */
   var numeric = slides.filter(function (s) { return /^\d+$/.test(s.dataset.num); }).length;
@@ -2416,10 +2394,6 @@ body.editing [contenteditable="true"]{outline:1px dashed var(--red);outline-offs
   document.addEventListener('keydown', function (e) {
     var t = e.target;
     var typing = t && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
-    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
-      if (editor.isActive) { e.preventDefault(); editor.download(); }
-      return;
-    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (typing) { if (e.key === 'Escape') { t.blur(); } return; }
     switch (e.key) {
@@ -2433,7 +2407,6 @@ body.editing [contenteditable="true"]{outline:1px dashed var(--red);outline-offs
         if (document.fullscreenElement) document.exitFullscreen();
         else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
         break;
-      case 'e': case 'E': editor.toggle(); break;
       default: return;
     }
     e.preventDefault();
@@ -2460,61 +2433,6 @@ body.editing [contenteditable="true"]{outline:1px dashed var(--red);outline-offs
     go(e.deltaY > 0 ? 1 : -1);
     setTimeout(function () { wheelLock = false; }, 600);
   }, { passive: true });
-
-  /* === MODIFICA INLINE: attivazione, salvataggio automatico, Ctrl+S === */
-  var editor = {
-    isActive: false,
-    toggle: function () {
-      this.isActive = !this.isActive;
-      document.body.classList.toggle('editing', this.isActive);
-      toggleBtn.classList.toggle('active', this.isActive);
-      toggleBtn.classList.toggle('show', this.isActive);
-      editables().forEach(function (el) {
-        if (editor.isActive) el.setAttribute('contenteditable', 'true');
-        else el.removeAttribute('contenteditable');
-      });
-      if (!this.isActive && document.activeElement) document.activeElement.blur();
-    },
-    save: function () {
-      try {
-        var out = {};
-        editables().forEach(function (el, i) { out[i] = el.innerHTML; });
-        localStorage.setItem(STORE, JSON.stringify(out));
-      } catch (e) { /* ignorato */ }
-    },
-    download: function () {
-      var clone = document.documentElement.cloneNode(true);
-      clone.querySelectorAll('[contenteditable]').forEach(function (n) { n.removeAttribute('contenteditable'); });
-      clone.querySelectorAll('.pin[data-gen]').forEach(function (n) { n.remove(); });
-      clone.querySelectorAll('canvas').forEach(function (n) { n.removeAttribute('width'); n.removeAttribute('height'); n.removeAttribute('style'); });
-      clone.querySelectorAll('.slide').forEach(function (n) { n.classList.remove('active', 'visible'); });
-      var st = clone.querySelector('#deckStage'); if (st) st.removeAttribute('style');
-      var np = clone.querySelector('#notesPanel'); if (np) { np.innerHTML = ''; np.classList.remove('show'); }
-      var b = clone.querySelector('body'); if (b) b.className = '';
-      var tg = clone.querySelector('#editToggle'); if (tg) tg.className = 'edit-toggle';
-      var html = '<!DOCTYPE html>\n' + clone.outerHTML;
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-      a.download = 'vedere-il-presente.html';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    }
-  };
-  var toggleBtn = document.getElementById('editToggle');
-  var hotzone = document.querySelector('.edit-hotzone');
-  var hideTimeout = null;
-  function scheduleHide() {
-    hideTimeout = setTimeout(function () { if (!editor.isActive) toggleBtn.classList.remove('show'); }, 400);
-  }
-  toggleBtn.addEventListener('click', function () { editor.toggle(); });
-  hotzone.addEventListener('mouseenter', function () { clearTimeout(hideTimeout); toggleBtn.classList.add('show'); });
-  hotzone.addEventListener('mouseleave', scheduleHide);
-  toggleBtn.addEventListener('mouseenter', function () { clearTimeout(hideTimeout); });
-  toggleBtn.addEventListener('mouseleave', scheduleHide);
-  hotzone.addEventListener('click', function () { editor.toggle(); });
-  document.addEventListener('input', function (e) {
-    if (editor.isActive && e.target.isContentEditable) editor.save();
-  });
 
   /* === AVVIO: apre la slide indicata dall'hash (es. #s-07a), altrimenti la prima === */
   var start = fromHash();

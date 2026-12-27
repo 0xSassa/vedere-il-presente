@@ -1,0 +1,2526 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vedere il presente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;700&display=swap">
+<style>
+/* === THEME (Cronofotografia: lastra nera con grana, argento caldo, un solo rosso per il lampo) ===
+   I nomi delle variabili restano quelli della v2 per non toccare il markup:
+   --y = argento (testo e ciò che si muove) · --em/--red = rosso (lampo, enfasi) · --teal = didascalie tenui */
+:root{
+  --navy:#0E0D0B; --deep:#080807; --mid:#1A1815;
+  --y:#EDE6D6; --y2:rgba(237,230,214,.62); --y3:rgba(237,230,214,.30);
+  --em:#E5533A; --red:#E5533A; --cy:#9DBBD6;
+  --teal:rgba(237,230,214,.58); --line:rgba(237,230,214,.16);
+  --stage-bg:#050504; --slide-bg:#0E0D0B;
+  --serif:'Instrument Serif',Georgia,serif;
+  --sans:'Instrument Sans',system-ui,sans-serif;
+  --mono:'IBM Plex Mono','Courier New',monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+  /* scia da esposizione multipla: copie sempre più tenui spostate a sinistra */
+  --trail:-14px 0 0 rgba(237,230,214,.13),-28px 0 0 rgba(237,230,214,.06),-42px 0 0 rgba(237,230,214,.025);
+  --trail-red:-7px 0 0 rgba(229,83,58,.30),-14px 0 0 rgba(229,83,58,.13),-21px 0 0 rgba(229,83,58,.05);
+  --crop:rgba(237,230,214,.5);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* === VIEWPORT BASE (viewport-base.css, integrale) === */
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+/* === ATMOSFERA: segni di registro agli angoli, vignettatura, grana della pellicola === */
+.slide::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;background:
+  linear-gradient(var(--crop),var(--crop)) 48px 48px/34px 1.5px no-repeat,
+  linear-gradient(var(--crop),var(--crop)) 48px 48px/1.5px 34px no-repeat,
+  linear-gradient(var(--crop),var(--crop)) calc(100% - 48px) 48px/34px 1.5px no-repeat,
+  linear-gradient(var(--crop),var(--crop)) calc(100% - 48px) 48px/1.5px 34px no-repeat,
+  linear-gradient(var(--crop),var(--crop)) 48px calc(100% - 48px)/34px 1.5px no-repeat,
+  linear-gradient(var(--crop),var(--crop)) 48px calc(100% - 48px)/1.5px 34px no-repeat,
+  linear-gradient(var(--crop),var(--crop)) calc(100% - 48px) calc(100% - 48px)/34px 1.5px no-repeat,
+  linear-gradient(var(--crop),var(--crop)) calc(100% - 48px) calc(100% - 48px)/1.5px 34px no-repeat,
+  radial-gradient(ellipse 75% 70% at 50% 45%,transparent 50%,rgba(0,0,0,.55) 100%)}
+.slide::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:6;opacity:.08;mix-blend-mode:screen;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.wrap{z-index:1}
+
+/* === LAYOUT: struttura comune delle slide === */
+.wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:56px 115px 0;text-align:center}
+.wrap.res{padding-bottom:100px}
+.wrap.mid{justify-content:center;padding:0 115px 40px}
+.head{text-align:center;display:flex;flex-direction:column;align-items:center}
+.row{flex:1;width:1690px;display:flex;align-items:center;justify-content:center;gap:60px;padding-bottom:100px}
+.col{width:630px;height:620px;display:flex;flex-direction:column;justify-content:center;gap:30px;text-align:left}
+.slide .notes{display:none}
+
+/* === TIPOGRAFIA === */
+.kicker{font:400 18px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--teal)}
+.rule{width:3px;height:34px;background:var(--red);margin:26px auto 0}
+h1,h2,h3{font-family:var(--serif);font-style:normal;font-weight:400;color:var(--y)}
+h2{font-size:76px;line-height:1.02;letter-spacing:-.005em;margin-top:16px}
+h1.display{font-size:250px;line-height:.86;letter-spacing:-.02em}
+h1.stmt{font-size:124px;line-height:.98;letter-spacing:-.01em;margin-top:26px}
+h3{font-size:42px;line-height:1.1}
+/* parola chiave: corsivo rosso che lascia una scia, come un oggetto in moto fotografato a intervalli */
+h1 em,h2 em{font-style:italic;font-weight:400;color:var(--em);padding-left:.14em;transition:text-shadow 1.4s var(--ease) .6s}
+.slide.visible h1 em,.slide.visible h2 em,body.static h1 em,body.static h2 em{text-shadow:var(--trail-red)}
+.lead{font:400 32px/1.42 var(--sans);color:var(--y)}
+.body{font:400 28px/1.5 var(--sans);color:var(--y2)}
+.sub{font:400 32px/1.45 var(--sans);color:var(--y2);margin-top:28px}
+.trio{font:400 19px/1.3 var(--mono);color:var(--y2);margin-top:18px}
+.big{font:italic 400 60px/1.05 var(--serif);color:var(--y)}
+.cite{font:400 18px/1.45 var(--mono);letter-spacing:.02em;color:var(--y2)}
+.lab{font:400 18px/1.2 var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--teal)}
+.cap{font:400 24px/1.4 var(--sans);color:var(--y2);text-align:center;max-width:1500px;margin-top:16px}
+.cap + .cite{margin-top:6px;text-align:center}
+b{font-weight:500;color:var(--em)}
+b.t{font-weight:400}
+sub{font-size:.7em}
+
+/* Liste numerate: contatori IBM Plex Mono in rosso, mai pallini */
+.nl{list-style:none;counter-reset:n;display:flex;flex-direction:column;gap:22px}
+.nl li{counter-increment:n;position:relative;padding-left:64px;font:400 28px/1.45 var(--sans);color:var(--y)}
+.nl li::before{content:counter(n,decimal-leading-zero);position:absolute;left:0;top:.34em;font:500 20px/1 var(--mono);color:var(--red)}
+.nl li .cite{display:block;margin-top:6px}
+.nl li .go{display:block;margin-top:6px;font:500 18px/1.35 var(--mono);letter-spacing:.04em;color:var(--red)}
+.nl li .t{display:block;font:400 18px/1.3 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:6px}
+.nl.wide{align-self:center;gap:24px;text-align:left}
+.nl.wide li{font-size:34px}
+.nl.wide .t{font-size:22px}
+.nl.wide li::before{font-size:24px}
+
+/* Equazioni e statistiche */
+.eq{font:400 24px/1.6 var(--mono);color:var(--y);white-space:pre-wrap}
+.eq .c{color:var(--red)}
+.eq .n{font-size:22px;color:var(--y2)}
+.stats{display:flex;flex-direction:column;gap:16px}
+.st{display:flex;align-items:baseline;gap:22px}
+.st b{font:italic 400 66px/1 var(--serif);color:var(--em);min-width:190px}
+.st span{font:400 24px/1.35 var(--sans);color:var(--y2)}
+
+/* Slide solo-animazione */
+.demo-slide .wrap{padding-top:40px}
+.demo-slide h2{font-size:68px;margin-top:12px}
+.demo-slide canvas{margin-top:24px}
+.flow{display:grid;grid-template-columns:1fr 70px 1.25fr 70px 1fr;align-items:stretch;width:100%;max-width:1620px;margin-top:46px}
+.flow .bx{border:1px solid var(--line);padding:26px 28px;text-align:left}
+.flow .bx.core{border-color:var(--red)}
+.flow .bx .t{display:block;font:400 18px/1.3 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:10px}
+.flow .bx p{font:400 28px/1.35 var(--sans);color:var(--y)}
+.flow .bx h3{font:italic 400 58px/1 var(--serif);color:var(--y);margin-bottom:10px}
+.flow .ar{align-self:center;text-align:center;font:400 40px/1 var(--serif);color:var(--red)}
+.qs{display:grid;grid-template-columns:repeat(3,1fr);width:100%;max-width:1620px;margin-top:40px;text-align:left;border-top:1px solid var(--line)}
+.qs div{padding:20px 28px 0 0}
+.qs div+div{padding-left:28px;border-left:1px solid var(--line)}
+.qs .t{display:block;font:400 18px/1.3 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:8px}
+.qs p{font:400 26px/1.38 var(--sans);color:var(--y)}
+.nl.nn li{padding-left:0}
+.nl.nn li::before{display:none}
+.nl.nn .t{color:var(--red)}
+.brg{display:grid;grid-template-columns:1fr 90px 1fr;align-items:center;width:100%;max-width:1620px;margin-top:40px;text-align:left;row-gap:0}
+.brg>*{padding:22px 0;border-top:1px solid var(--line)}
+.brg p{font:400 30px/1.35 var(--sans);color:var(--y)}
+.brg p.h{font:400 20px/1.3 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--teal)}
+.brg b{color:var(--red);font-weight:500}
+.brg span{text-align:center;font:400 34px/1 var(--serif);color:var(--red)}
+.mth{display:grid;grid-template-columns:1fr 1fr;width:100%;max-width:1620px;margin-top:34px;text-align:left;border-top:1px solid var(--line)}
+.mth>div{padding:26px 40px 0 0}
+.mth>div+div{padding-left:40px;padding-right:0;border-left:1px solid var(--line)}
+.mth h3{font:italic 400 52px/1.05 var(--serif);color:var(--y);margin-bottom:6px}
+.mth .t{display:block;font:400 18px/1.3 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin:22px 0 6px}
+.mth p{font:400 27px/1.4 var(--sans);color:var(--y)}
+.mth p.cite{font:400 18px/1.45 var(--mono);margin-top:18px}
+.dbt{display:grid;grid-template-columns:repeat(3,1fr);gap:0;width:100%;max-width:1600px;margin-top:22px;text-align:left;border-top:1px solid var(--line)}
+.dbt div{padding:18px 28px 0 0}
+.dbt div+div{padding-left:28px;border-left:1px solid var(--line)}
+.dbt .t{display:block;font:400 18px/1.3 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin-bottom:8px}
+.dbt p{font:400 23px/1.38 var(--sans);color:var(--y)}
+.demo-slide canvas.sm{height:470px!important;width:auto!important}
+
+/* === COPERTINA: impaginata come una lastra fotografica === */
+.cover>*{position:absolute;z-index:1}
+.cover .plate{left:120px;top:84px;font:400 16px/1.5 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--teal)}
+.cover .pin{left:auto;bottom:auto;right:120px;top:84px;text-align:right}
+.cover h1.display{left:120px;top:236px;text-align:left}
+.cover h1 .trail{display:inline-block;transition:text-shadow 1.6s var(--ease) .5s}
+.cover.visible h1 .trail,body.static .cover h1 .trail{text-shadow:var(--trail)}
+.cover h1 em{display:inline-block;padding-left:0}
+.cover .sub{left:126px;top:700px;width:820px;margin:0;font-size:34px}
+.cover canvas{left:1270px;top:190px}
+.cover .fig{left:1270px;top:738px;width:520px;text-align:center;font:400 15px/1.5 var(--mono);letter-spacing:.1em;color:var(--teal)}
+.cover .trio{left:126px;top:830px;margin:0;display:flex;gap:64px}
+.cover .trio b{color:var(--y);font-weight:500}
+.cover .time{left:120px;bottom:96px;width:1680px;height:60px;max-width:none;max-height:none}
+
+/* === PIN-NOTE (firma Vellum, in basso a sinistra, generata da deck.js) === */
+.pin{position:absolute;left:115px;bottom:64px;text-align:left;font:400 16px/1.55 var(--mono);color:var(--teal);letter-spacing:.2em;text-transform:uppercase;z-index:5}
+
+/* === RISERVE: griglie con filetti sottili === */
+.grid{display:grid;width:1690px;margin:auto 0;border-top:1px solid var(--line);border-left:1px solid var(--line);text-align:left}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+.cell{padding:26px 30px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.cell h3{font-size:34px;margin-bottom:12px}
+.cell p{font:400 24px/1.5 var(--sans);color:var(--y2)}
+.cell p.cite{font:400 20px/1.4 var(--mono);margin-top:10px}
+.tbl{width:1690px;margin:auto 0 0;border-collapse:collapse;text-align:left}
+.tbl th{font:400 20px/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--teal);padding:18px 14px;border-bottom:1px solid var(--line);vertical-align:bottom}
+.tbl td{font:400 28px/1.3 var(--sans);color:var(--y);padding:24px 14px;border-bottom:1px solid var(--line)}
+.tbl td.m{font-family:var(--mono);font-size:26px}
+.rtext{width:1690px;margin:30px 0 auto;text-align:left}
+.rtext .body{margin-bottom:12px}
+
+/* === REVEAL (dissolvenza morbida a scaglioni; le slide cambiano di scatto) === */
+.reveal{opacity:0;transform:translateX(-40px);filter:blur(8px);transition:opacity 1.05s var(--ease),transform 1.05s var(--ease),filter 1.05s var(--ease);transition-delay:calc(var(--i,0) * .1s + .1s)}
+.slide.visible .reveal{opacity:1;transform:none;filter:none}
+.slide:not(.visible) .reveal{transition:none}
+body.static .reveal{opacity:1!important;transform:none!important;filter:none!important;transition:none!important}
+body.static *{transition:none!important}
+
+/* === NOTE DEL RELATORE (N) === */
+#notesPanel{position:fixed;left:0;right:0;bottom:0;max-height:42vh;overflow:auto;display:none;background:#14120F;border-top:1px solid var(--line);color:var(--y);font:400 20px/1.55 var(--sans);padding:18px 32px 22px;z-index:2000}
+#notesPanel.show{display:block}
+#notesPanel p{margin:0 0 .7em}
+#notesPanel .nt{font:400 14px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--teal);margin-bottom:10px}
+
+/* === MODIFICA INLINE (E) === */
+.edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer}
+.edit-toggle{position:fixed;top:14px;left:14px;opacity:0;pointer-events:none;transition:opacity .3s ease;z-index:10001;font:400 16px/1 var(--mono);color:var(--y);background:var(--deep);border:1px solid var(--line);padding:8px 12px;cursor:pointer}
+.edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto}
+body.editing [contenteditable="true"]{outline:1px dashed var(--red);outline-offset:4px;cursor:text}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- === 01 · COPERTINA === -->
+<section class="slide cover" id="s-01" data-num="01" data-section="Apertura">
+  <p class="plate reveal">Pl. I — Foundations of Neuroscience · Presentazione d’esame</p>
+  <p class="pin reveal">Alessandro Simone</p>
+  <h1 class="display"><span class="trail reveal">Vedere il</span><br><em class="reveal">presente</em></h1>
+  <p class="sub reveal">La predizione nella percezione visiva, dal flash-lag ai world model</p>
+  <canvas class="reveal" id="cv-cover" data-w="520" data-h="520" aria-label="Barra che ruota, con le sue esposizioni precedenti, e segmenti esterni che lampeggiano allineati"></canvas>
+  <p class="fig reveal">fig. 1 — barra in rotazione, 180°/s · lampo 45 ms</p>
+  <p class="trio reveal"><span><b>I</b> · Nijhawan 1994</span><span><b>II</b> · Lotter, Kreiman &amp; Cox 2020</span><span><b>III</b> · Assran et al. 2025</span></p>
+  <svg class="time reveal" data-time viewBox="0 0 1680 60" aria-hidden="true"></svg>
+  </section>
+
+<!-- === 02 · IL RITARDO === -->
+<section class="slide" id="s-02" data-num="02" data-section="Apertura">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Il problema</p><h2 class="reveal">Il cervello vede il mondo con un <em>ritardo</em></h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-delay" data-w="1000" data-h="620" aria-label="Una pallina reale e la pallina che il cervello sta ancora ricevendo, separate dal ritardo"></canvas>
+      <div class="col">
+        <ol class="nl">
+          <li class="reveal"><b class="t">retina</b>Fototrasduzione: una cascata biochimica</li>
+          <li class="reveal"><b class="t">nervo ottico</b>Sinapsi nel talamo (LGN)</li>
+          <li class="reveal"><b class="t">~70 ms</b>Arrivo dei primi segnali in V1<span class="cite">Lamme &amp; Roelfsema 2000</span></li>
+        </ol>
+        <p class="body reveal">Se vedessimo solo l’ultima informazione arrivata, una pallina da tennis a 30 m/s ci apparirebbe <b>3 metri</b> dietro a dove si trova davvero.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 03 · LA DOMANDA === -->
+<section class="slide" id="s-03" data-num="03" data-section="Apertura">
+  <div class="wrap mid">
+    <p class="kicker reveal">La domanda</p>
+    <h1 class="stmt reveal">Come facciamo a vedere il <em>presente</em>?</h1>
+    <p class="lead reveal" style="margin-top:34px;color:var(--y2)">Ipotesi: il sistema visivo non registra il mondo, <b>lo predice</b>.</p>
+    <ol class="nl wide" style="margin-top:56px">
+      <li class="reveal"><b>Nijhawan 1994</b> · il fenomeno</li>
+      <li class="reveal"><b>Lotter, Kreiman &amp; Cox 2020</b> · il modello</li>
+      <li class="reveal"><b>Assran et al. 2025</b> · il world model</li>
+    </ol>
+  </div>
+  </section>
+
+<!-- === 04 · FLASH-LAG === -->
+<section class="slide" id="s-04" data-num="04" data-section="Atto 1 · Il fenomeno">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 1 · Il fenomeno</p><h2 class="reveal">Guardate i segmenti che <em>lampeggiano</em></h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-fl" data-w="1000" data-h="620" aria-label="Demo del flash-lag: barra centrale che ruota e segmenti esterni che lampeggiano"></canvas>
+      <div class="col">
+        <p class="lead reveal">Fissate il centro.</p>
+        <p class="big reveal">Dove li vedete?</p>
+        <p class="cite reveal">Descritto da Metzger (1932) e MacKay (1958); Nijhawan (1994) gli dà un’interpretazione funzionale.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 04a · FLASH-LAG: FERMO IMMAGINE === -->
+<section class="slide demo-slide" id="s-04a" data-num="04a" data-section="Atto 1 · Il fenomeno">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 1 · Il fenomeno</p><h2 class="reveal">Fermo immagine: erano <em>allineati</em></h2></header>
+    <canvas class="reveal" id="cv-fl-freeze" data-w="1600" data-h="720" aria-label="Fermo immagine nell'istante del flash: barra e segmenti esterni allineati"></canvas>
+    <p class="cap reveal">Quasi tutti li vedono indietro rispetto alla barra, nel verso opposto alla rotazione. È l’effetto flash-lag.</p>
+  </div>
+  </section>
+
+<!-- === 05 · L'IPOTESI === -->
+<section class="slide" id="s-05" data-num="05" data-section="Atto 1 · Il fenomeno">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 1 · Nijhawan 1994</p><h2 class="reveal">L’ipotesi: <em>estrapolazione</em> del moto</h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-ext-on" data-w="1000" data-h="620" aria-label="Schema: posizione reale, posizione percepita e flash, con estrapolazione"></canvas>
+      <div class="col">
+        <ol class="nl">
+          <li class="reveal">Un oggetto in moto segue una traiettoria <b>prevedibile</b></li>
+          <li class="reveal">Un flash è <b>imprevedibile</b> e non si può estrapolare</li>
+        </ol>
+        <p class="cite reveal">Nijhawan R. (1994) Motion extrapolation in catching. Nature 370:256–257</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 05a · SENZA ESTRAPOLAZIONE === -->
+<section class="slide demo-slide" id="s-05a" data-num="05a" data-section="Atto 1 · Il fenomeno">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 1 · Nijhawan 1994</p><h2 class="reveal"><em>Senza</em> estrapolazione</h2></header>
+    <canvas class="reveal" id="cv-ext-off" data-w="1600" data-h="720" aria-label="Schema senza estrapolazione: tutto è in ritardo allo stesso modo"></canvas>
+    <p class="cap reveal">Tutto è in ritardo allo stesso modo e non c’è effetto, ma vedremmo sempre il passato.</p>
+  </div>
+  </section>
+
+<!-- === 06 · IL METODO === -->
+<section class="slide" id="s-06" data-num="06" data-section="Atto 1 · Il fenomeno">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 1 · Il metodo</p><h2 class="reveal">Come si misura: funzione <em>psicometrica</em> e PSE</h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-psy" data-w="1000" data-h="620" aria-label="Funzione psicometrica: proporzione di risposte davanti in funzione dello spostamento del flash"></canvas>
+      <div class="col">
+        <p class="lead reveal"><b>Metodo degli stimoli costanti</b>: 7 spostamenti del flash in ordine casuale, scelta forzata.</p>
+        <p class="lead reveal">Il <b>PSE</b> è lo spostamento per cui si risponde «davanti» il 50% delle volte.</p>
+        <p class="body reveal">È la misura del flash-lag, in gradi e in millisecondi.</p>
+        <p class="cite reveal">Simulazione illustrativa, non dati sperimentali.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 07 · IL DIBATTITO === -->
+<section class="slide" id="s-07" data-num="07" data-section="Atto 1 · Il fenomeno">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 1 · Il dibattito</p><h2 class="reveal">È davvero estrapolazione? Le <em>condizioni critiche</em></h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-cond-std" data-w="1000" data-h="620" aria-label="Condizione standard del flash-lag"></canvas>
+      <div class="col">
+        <p class="lead reveal">Due spiegazioni alternative all’estrapolazione. Due condizioni le mettono alla prova:</p>
+        <ol class="nl">
+          <li class="reveal"><b>Attenzione</b><span class="cite">Baldo &amp; Klein 1995</span><span class="go">→ 7a · flash-initiated: l’effetto c’è lo stesso</span></li>
+          <li class="reveal"><b>Postdizione</b><span class="cite">Eagleman &amp; Sejnowski 2000</span><span class="go">→ 7b · flash-terminated: nessun effetto</span></li>
+        </ol>
+        <p class="body reveal"><b>Risposta:</b> la scomparsa improvvisa è un transiente che corregge la predizione.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 07a · FLASH-INITIATED === -->
+<section class="slide demo-slide" id="s-07a" data-num="07a" data-section="Atto 1 · Il fenomeno">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 1 · Il dibattito</p><h2 class="reveal"><em>Flash-initiated</em></h2></header>
+    <canvas class="reveal sm" id="cv-cond-ini" data-w="1600" data-h="720" aria-label="Condizione flash-initiated: la barra compare insieme al flash"></canvas>
+    <p class="cap reveal">Risultato: ritardo. Nessun moto prima del flash da estrapolare (Khurana &amp; Nijhawan 1995).</p>
+    <div class="dbt reveal">
+      <div><span class="t">Cosa succede</span><p>La barra compare nell’istante del flash: prima non c’era.</p></div>
+      <div><span class="t">Perché è un problema</span><p>Senza moto precedente non c’è nulla da estrapolare, eppure il ritardo c’è.</p></div>
+      <div><span class="t">Risposta</span><p>La velocità si stima in meno di 1 ms: basta una frazione di secondo di moto, e l’estrapolazione parte già dalla retina.</p></div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 07b · FLASH-TERMINATED === -->
+<section class="slide demo-slide" id="s-07b" data-num="07b" data-section="Atto 1 · Il fenomeno">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 1 · Il dibattito</p><h2 class="reveal"><em>Flash-terminated</em></h2></header>
+    <canvas class="reveal sm" id="cv-cond-ter" data-w="1600" data-h="720" aria-label="Condizione flash-terminated: la barra sparisce insieme al flash"></canvas>
+    <p class="cap reveal">Risultato: nessun effetto. Se c’è estrapolazione, perché la barra non va oltre? (Eagleman &amp; Sejnowski 2000)</p>
+    <div class="dbt reveal">
+      <div><span class="t">Cosa succede</span><p>La barra sparisce nell’istante del flash.</p></div>
+      <div><span class="t">Perché è un problema</span><p>Se il cervello estrapola, la barra dovrebbe sembrare andare oltre il punto finale. Non succede.</p></div>
+      <div><span class="t">Risposta</span><p>La scomparsa improvvisa è un transiente che sovrascrive la posizione estrapolata. Se svanisce gradualmente, lo spostamento ricompare (Maus &amp; Nijhawan 2006).</p></div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 08 · LE PROVE === -->
+<section class="slide" id="s-08" data-num="08" data-section="Atto 1 · Il fenomeno">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 1 · Le prove</p><h2 class="reveal">L’estrapolazione esiste nel sistema visivo, già dalla <em>retina</em></h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-berry-delay" data-w="1000" data-h="620" aria-label="Schema: attività delle cellule gangliari che insegue una barra in movimento, solo ritardo"></canvas>
+      <div class="col">
+        <ol class="nl">
+          <li class="reveal"><b class="t">Retina e V1</b>Le prime cellule rispondono sul bordo della barra, non dietro.<span class="cite">Berry et al. 1999 · Schwartz et al. 2007</span></li>
+          <li class="reveal"><b class="t">Cervello umano</b>La posizione di ciò che è prevedibile si decodifica <b>in anticipo</b>.<span class="cite">EEG e fMRI → 8b</span></li>
+        </ol>
+        <p class="body reveal">Non spiega tutto il flash-lag, ma l’estrapolazione <b>esiste</b>.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 08a · ANTICIPAZIONE === -->
+<section class="slide demo-slide" id="s-08a" data-num="08a" data-section="Atto 1 · Il fenomeno">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 1 · Le prove</p><h2 class="reveal"><em>Anticipazione</em> (Berry et al. 1999)</h2></header>
+    <canvas class="reveal sm" id="cv-berry-ant" data-w="1600" data-h="720" aria-label="Schema: l'onda di attività delle cellule gangliari viaggia al bordo anteriore della barra"></canvas>
+    <p class="cap reveal">Schema illustrativo, non dati: l’onda di attività delle cellule gangliari viaggia al bordo anteriore della barra invece di inseguirla.</p>
+    <div class="dbt reveal">
+      <div><span class="t">Cosa vedi</span><p>Slide prima: l’attività insegue la barra. Qui: sta sul suo bordo anteriore.</p></div>
+      <div><span class="t">Cosa significa</span><p>La retina non aspetta lo stimolo: stima dove sta andando.</p></div>
+      <div><span class="t">Da dove viene</span><p>Registrazioni reali in retina di salamandra e coniglio, non nell’uomo.</p></div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 08b · NELL'UOMO: EEG E fMRI === -->
+<section class="slide" id="s-08b" data-num="08b" data-section="Atto 1 · Il fenomeno">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 1 · Le prove</p><h2 class="reveal">E nell’uomo? <em>EEG</em> e <em>fMRI</em></h2></header>
+    <div class="mth reveal">
+      <div>
+        <h3>EEG</h3>
+        <span class="t">Cosa misura</span><p>L’attività elettrica dei neuroni, dal cuoio capelluto.</p>
+        <span class="t">Punto di forza</span><p>Tempo al millisecondo, non invasivo. Spazio impreciso.</p>
+        <span class="t">Cosa si trova</span><p>La posizione di un oggetto prevedibile si decodifica <b>prima</b>.</p>
+        <p class="cite">Hogendoorn &amp; Burkitt 2018</p>
+      </div>
+      <div>
+        <h3>fMRI</h3>
+        <span class="t">Cosa misura</span><p>Il consumo di ossigeno (segnale BOLD), indice indiretto dell’attività.</p>
+        <span class="t">Punto di forza</span><p>Spazio preciso, ma tempo lento: secondi.</p>
+        <span class="t">Cosa si trova</span><p>Il moto prevedibile <b>riduce</b> la risposta, e la posizione si sposta in <b>MT</b>.</p>
+        <p class="cite">Schellekens et al. 2016 · Maus et al. 2013</p>
+      </div>
+    </div>
+    <p class="lead reveal" style="margin-top:56px;color:var(--y2)">EEG sa <b>quando</b>, fMRI sa <b>dove</b>: insieme mostrano che anche nell’uomo il cervello anticipa.</p>
+  </div>
+  </section>
+
+<!-- === 09 · TRANSIZIONE === -->
+<section class="slide" id="s-09" data-num="09" data-section="Ponte · Dal cervello al modello">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Ponte · Dal cervello al modello</p><h2 class="reveal">Se il cervello predice, cosa <em>trasmette</em>?</h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-pc" data-w="1000" data-h="620" aria-label="Segnale di luminanza, predizione dai vicini ed errore trasmesso"></canvas>
+      <div class="col">
+        <ol class="nl">
+          <li class="reveal"><b class="t">Dove siamo arrivati</b>Il cervello estrapola per compensare il ritardo: <b>predice</b>.<span class="cite">Atto 1 · flash-lag</span></li>
+          <li class="reveal"><b class="t">Cosa conviene trasmettere</b>Non il segnale, ma l’<b>errore</b> (rosso): ciò che i vicini non avevano già detto. Più predici, meno trasmetti.<span class="cite">Retina: centro-periferia · Corteccia: Rao &amp; Ballard 1999</span></li>
+          <li class="reveal"><b class="t">Perché</b>126 milioni di fotorecettori, 1 milione di fibre: bisogna comprimere.<span class="cite">Barlow 1961 · Del Viva et al. 2013</span></li>
+        </ol>
+        <p class="big reveal" style="font-size:44px">Una rete che impara solo a predire farà lo stesso?</p>
+      </div>
+    </div>
+  </div>
+  </section>
+<!-- === 09a · LA TRADUZIONE === -->
+<section class="slide" id="s-09a" data-num="09a" data-section="Ponte · Dal cervello al modello">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · Lotter, Kreiman &amp; Cox 2020</p><h2 class="reveal">Presentiamo <em>PredNet</em></h2></header>
+    <p class="lead reveal" style="margin-top:26px;color:var(--y2)">Una rete neurale artificiale costruita sull’idea del cervello predittivo.</p>
+    <div class="flow reveal">
+      <div class="bx"><span class="t">Entra</span><p>Un video, un frame alla volta</p></div>
+      <span class="ar">→</span>
+      <div class="bx core"><span class="t">Fa una cosa sola</span><h3>Predice</h3><p>il frame che sta per arrivare</p></div>
+      <span class="ar">→</span>
+      <div class="bx"><span class="t">Impara da</span><p>La differenza con il frame vero: l’<b>errore</b></p></div>
+    </div>
+    <div class="qs reveal">
+      <div><span class="t">Nessuna etichetta</span><p>Non le diciamo cosa sono neuroni, bordi o illusioni.</p></div>
+      <div><span class="t">Domanda 1 · slide 11-12</span><p>Le sue unità si comportano come i neuroni veri?</p></div>
+      <div><span class="t">Domanda 2 · slide 13</span><p>Vede il flash-lag?</p></div>
+    </div>
+    <p class="lead reveal" style="margin-top:56px;color:var(--y2)">Se l’idea del cervello predittivo è giusta, queste proprietà dovrebbero emergere <b>da sole</b>.</p>
+  </div>
+  </section>
+
+
+<!-- === 10 · PREDNET: ARCHITETTURA === -->
+<section class="slide" id="s-10" data-num="10" data-section="Atto 2 · Il modello (PredNet)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · Come è fatta</p><h2 class="reveal">Quattro parti: le predizioni scendono, gli <em>errori</em> salgono</h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-arch-both" data-w="1000" data-h="620" aria-label="Architettura di PredNet su due livelli con flussi di predizioni ed errori"></canvas>
+      <div class="col">
+        <ol class="nl nn">
+          <li class="reveal"><b class="t">A · ciò che arriva</b>Il frame, o l’errore del livello sotto.</li>
+          <li class="reveal"><b class="t">R · ciò che si aspetta</b>Memoria del passato e indicazioni dal livello sopra.<span class="cite">≈ feedback corticale</span></li>
+          <li class="reveal"><b class="t">Â · la predizione</b>Come dovrebbe essere A.</li>
+          <li class="reveal"><b class="t">E · la sorpresa</b>La differenza tra A e Â. È l’unica cosa che sale.<span class="cite">≈ Rao &amp; Ballard 1999</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 10a · PREDIZIONI === -->
+<section class="slide demo-slide" id="s-10a" data-num="10a" data-section="Atto 2 · Il modello (PredNet)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · Lotter, Kreiman &amp; Cox 2020</p><h2 class="reveal"><em>Predizioni</em> ↓</h2></header>
+    <canvas class="reveal sm" id="cv-arch-down" data-w="1600" data-h="720" aria-label="PredNet: flusso delle predizioni verso il basso"></canvas>
+    <p class="cap reveal">Â: la predizione, ricavata da ciò che la rete si aspetta (R).</p>
+    <div class="dbt reveal">
+      <div><span class="t">Cosa fa</span><p>Ogni livello produce la predizione Â del frame che sta per arrivare.</p></div>
+      <div><span class="t">In parole semplici</span><p>La rete si fa un’idea di cosa succederà, usando ciò che ha visto prima e ciò che dice il livello sopra.</p></div>
+      <div><span class="t">Nel cervello</span><p>Segnali dall’alto verso il basso: la corteccia manda predizioni alle aree inferiori (feedback).</p></div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 10b · ERRORI === -->
+<section class="slide demo-slide" id="s-10b" data-num="10b" data-section="Atto 2 · Il modello (PredNet)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · Lotter, Kreiman &amp; Cox 2020</p><h2 class="reveal"><em>Errori</em> ↑</h2></header>
+    <canvas class="reveal sm" id="cv-arch-up" data-w="1600" data-h="720" aria-label="PredNet: flusso degli errori verso l'alto"></canvas>
+    <p class="cap reveal">E: l’errore, in due canali. Verso l’alto passa solo l’errore.</p>
+    <div class="dbt reveal" style="grid-template-columns:repeat(2,1fr)">
+      <div><span class="t">Cosa fa</span><p>Si confronta la predizione con il frame vero: la differenza è l’errore E.</p></div>
+      <div><span class="t">In parole semplici</span><p>Verso l’alto non va l’immagine, va solo la sorpresa: «più del previsto» e «meno del previsto».</p></div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 11 · ERRORI ON/OFF E ADDESTRAMENTO === -->
+<section class="slide" id="s-11" data-num="11" data-section="Atto 2 · Il modello (PredNet)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · L’errore di predizione</p><h2 class="reveal">Addestrata solo a predire il <em>prossimo frame</em></h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-onoff" data-w="1000" data-h="620" aria-label="Frame reale, predizione, errore positivo ed errore negativo per un quadrato in movimento"></canvas>
+      <div class="col">
+        <ol class="nl nn">
+          <li class="reveal"><b class="t">Il compito</b>Solo video di strada (KITTI), nessuna etichetta. Un solo obiettivo: prevedere il frame dopo.</li>
+          <li class="reveal"><b class="t">Come leggere i riquadri</b>In alto il frame vero e la predizione. In basso l’errore: <b>rosso</b> = «in più» del previsto (ON), <b>azzurro</b> = «in meno» (OFF).</li>
+          <li class="reveal"><b class="t">A qualità 0</b>La rete copia l’ultimo frame: l’errore compare sui due bordi del quadrato, dove il moto sorprende.</li>
+          <li class="reveal"><b class="t">Imparando</b>La predizione migliora e l’errore si spegne.</li>
+        </ol>
+        <p class="big reveal" style="font-size:42px">Se impara a estrapolare, l’errore sparisce.</p>
+        <p class="cite reveal">Poi: confronto qualitativo con neuroni singoli registrati nella scimmia.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 12 · COSA EMERGE === -->
+<section class="slide" id="s-12" data-num="12" data-section="Atto 2 · Il modello (PredNet)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · Proprietà emergenti</p><h2 class="reveal">Cosa emerge senza che nessuno lo <em>insegni</em></h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-em-0" data-w="1000" data-h="620" aria-label="Andamenti qualitativi: end-stopping in PredNet"></canvas>
+      <div class="col">
+        <p class="lab reveal">Quattro proprietà mai insegnate</p>
+        <ol class="nl">
+          <li class="reveal"><b class="t">End-stopping · area V1 · qui</b>Una barra lunga è prevedibile: poca risposta. Senza feedback l’effetto cala.</li>
+          <li class="reveal"><b class="t">Dinamiche on/off · area V2 · 12a</b>Picco all’arrivo, poi cala: lo stimolo diventa prevedibile.</li>
+          <li class="reveal"><b class="t">Sequenze · area IT · 12b</b>Dopo coppie fisse, la seconda immagine smette di sorprendere.</li>
+          <li class="reveal"><b class="t">Contorni illusori · area V1/V2 · 12c</b>Risposta a un bordo che non c’è.</li>
+        </ol>
+        <p class="cite reveal">V1 = corteccia visiva primaria · V2 = secondaria · IT = inferotemporale</p>
+        <p class="cite reveal">Rao &amp; Ballard 1999 · andamenti qualitativi ridisegnati, non dati originali.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 12a · DINAMICHE ON/OFF === -->
+<section class="slide demo-slide" id="s-12a" data-num="12a" data-section="Atto 2 · Il modello (PredNet)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · Proprietà emergenti</p><h2 class="reveal">Dinamiche <em>on/off</em></h2></header>
+    <canvas class="reveal sm" id="cv-em-1" data-w="1600" data-h="720" aria-label="Andamenti qualitativi: dinamiche on/off in PredNet"></canvas>
+    <p class="cap reveal">Un picco all’arrivo, un calo mentre lo stimolo resta uguale e quindi prevedibile, un nuovo transitorio alla scomparsa.</p>
+    <p class="cite reveal">Area cerebrale: V2 (corteccia visiva secondaria) · registrazioni single-unit nella scimmia</p>
+    <p class="lead reveal" style="margin-top:26px">Appena lo stimolo compare è una sorpresa; poi diventa prevedibile e la risposta cala. Come un neurone che si adatta.</p>
+  </div>
+  </section>
+
+<!-- === 12b · SEQUENZE === -->
+<section class="slide demo-slide" id="s-12b" data-num="12b" data-section="Atto 2 · Il modello (PredNet)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · Proprietà emergenti</p><h2 class="reveal"><em>Sequenze</em></h2></header>
+    <canvas class="reveal sm" id="cv-em-2" data-w="1600" data-h="720" aria-label="Andamenti qualitativi: apprendimento di sequenze in PredNet"></canvas>
+    <p class="cap reveal">Dopo un’esposizione ripetuta a coppie fisse di immagini, i neuroni rispondono di più quando la seconda immagine non è quella attesa.</p>
+    <p class="cite reveal">Area cerebrale: IT (corteccia inferotemporale) · Meyer &amp; Olson 2011, PNAS</p>
+    <p class="lead reveal" style="margin-top:26px">Se due immagini arrivano sempre in coppia, la seconda smette di sorprendere. Se cambia, la risposta risale.</p>
+  </div>
+  </section>
+
+<!-- === 12c · CONTORNI ILLUSORI === -->
+<section class="slide demo-slide" id="s-12c" data-num="12c" data-section="Atto 2 · Il modello (PredNet)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · Proprietà emergenti</p><h2 class="reveal">Contorni <em>illusori</em></h2></header>
+    <canvas class="reveal sm" id="cv-em-3" data-w="1600" data-h="720" aria-label="Andamenti qualitativi: contorni illusori in PredNet"></canvas>
+    <p class="cap reveal">Risposta a un bordo che non c’è, come nel triangolo di Kanizsa: più debole e più tardiva di quella a un bordo reale.</p>
+    <p class="cite reveal">Area cerebrale: V1 / V2 (corteccia visiva primaria e secondaria) · Lee &amp; Nguyen 2001, PNAS</p>
+    <p class="lead reveal" style="margin-top:26px">Si risponde a un bordo che non c’è perché il contesto lo fa aspettare: come noi con il triangolo di Kanizsa.</p>
+  </div>
+  </section>
+
+<!-- === 13 · PREDNET E FLASH-LAG === -->
+<section class="slide" id="s-13" data-num="13" data-section="Atto 2 · Il modello (PredNet)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · Ritorno al fenomeno</p><h2 class="reveal">PredNet «vede» il <em>flash-lag</em></h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-pnfl-pred" data-w="1000" data-h="620" aria-label="Predizione di PredNet per lo stimolo del flash-lag e confronto degli scarti angolari"></canvas>
+      <div class="col">
+        <p class="lead reveal">Dopo il flash, la barra esterna predetta resta indietro di circa <b>6,8°</b>: la predizione assomiglia all’illusione.</p>
+        <p class="lab reveal">Attenzione all’interpretazione</p>
+        <p class="body reveal" style="margin-top:-14px">Il percetto corrisponderebbe al <b>frame statisticamente più probabile</b> (Wojtach et al. 2008).</p>
+        <p class="cite reveal">Stimolo: 6° per passo.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 13a · INPUT REALE === -->
+<section class="slide demo-slide" id="s-13a" data-num="13a" data-section="Atto 2 · Il modello (PredNet)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · Ritorno al fenomeno</p><h2 class="reveal"><em>Input</em> reale</h2></header>
+    <canvas class="reveal" id="cv-pnfl-real" data-w="1600" data-h="720" aria-label="Frame reali dello stimolo del flash-lag"></canvas>
+    <p class="cap reveal">Stimolo: barra interna che ruota di 6 gradi per passo temporale, barra esterna che si accende ogni tanto.</p>
+  </div>
+  </section>
+
+<!-- === 14 · IL LIMITE DEI PIXEL === -->
+<section class="slide" id="s-14" data-num="14" data-section="Atto 2 · Il modello (PredNet)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 2 · Il limite</p><h2 class="reveal">Predire ogni pixel <em>costa caro</em></h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-blur" data-w="1000" data-h="620" aria-label="Un futuro possibile, la media ottima in pixel e la predizione di caratteristiche astratte"></canvas>
+      <div class="col">
+        <ol class="nl">
+          <li class="reveal"><b class="t">Il problema della media</b>La predizione si sfoca, sempre di più man mano che si guarda avanti</li>
+          <li class="reveal"><b class="t">Capacità sprecata</b>Foglie, riflessi, texture: ciò che non serve ad agire</li>
+        </ol>
+        <p class="big reveal" style="font-size:46px">E se predicessimo solo ciò che conta?</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 15 · V-JEPA 2: SPAZIO LATENTE === -->
+<section class="slide" id="s-15" data-num="15" data-section="Atto 3 · Il world model (V-JEPA 2)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 3 · Assran et al. 2025 · preprint (arXiv 2506.09985)</p><h2 class="reveal">V-JEPA 2: predire nello spazio delle <em>rappresentazioni</em></h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-jepa" data-w="1000" data-h="620" aria-label="Schema di V-JEPA 2: video mascherato, encoder, predittore, encoder target EMA e loss L1; con stop-gradient ed EMA"></canvas>
+      <div class="col">
+        <div class="eq reveal">min<span class="c">θ,φ</span> ‖ P<span class="c">φ</span>(Δ<span class="c">y</span>, E<span class="c">θ</span>(x)) − sg(E<span class="c">θ̄</span>(y)) ‖₁
+<span class="c n">solo sui patch mascherati · θ̄ = media mobile (EMA) di θ</span></div>
+        <p class="lead reveal"><b>Perché non collassa?</b> Due protezioni rompono la simmetria.</p>
+        <ol class="nl">
+          <li class="reveal"><b class="t">Stop-gradient · sg</b>Il bersaglio è trattato come fisso: l’errore corregge solo il predittore e l’encoder, non il bersaglio.</li>
+          <li class="reveal"><b class="t">Encoder EMA · θ̄</b>Il bersaglio è calcolato da una copia dell’encoder che si aggiorna lentamente, come media mobile dei suoi pesi.</li>
+        </ol>
+        <p class="body reveal">Oltre 1 milione di ore di video, senza etichette. Encoder ViT fino a 1 miliardo di parametri.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 15a · COLLASSO === -->
+<section class="slide demo-slide" id="s-15a" data-num="15a" data-section="Atto 3 · Il world model (V-JEPA 2)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 3 · Assran et al. 2025</p><h2 class="reveal">Senza stop-gradient ed EMA: <em>collasso</em></h2></header>
+    <canvas class="reveal" id="cv-coll-bad" data-w="1600" data-h="720" aria-label="Schema del collasso delle rappresentazioni senza stop-gradient ed EMA"></canvas>
+    <p class="cap reveal">Se encoder e bersaglio coincidessero, mappare tutto su una costante darebbe errore zero.</p>
+  </div>
+  </section>
+
+<!-- === 16 · V-JEPA 2-AC === -->
+<section class="slide" id="s-16" data-num="16" data-section="Atto 3 · Il world model (V-JEPA 2)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 3 · Dal predire all’agire</p><h2 class="reveal">V-JEPA 2-AC: un <em>world model</em> condizionato dalle azioni</h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-ac-tf" data-w="1000" data-h="620" aria-label="Teacher forcing nel training di V-JEPA 2-AC"></canvas>
+      <div class="col">
+        <div class="stats">
+          <div class="st reveal"><b>77,3%</b><span>top-1 su Something-Something v2</span></div>
+          <div class="st reveal"><b>39,7</b><span>recall@5 su Epic-Kitchens-100</span></div>
+          <div class="st reveal"><b>&lt; 62 h</b><span>di video robotici senza etichette (DROID)</span></div>
+          <div class="st reveal"><b>~300M</b><span>parametri del predittore; l’encoder resta congelato</span></div>
+        </div>
+        <p class="body reveal"><b>Nel cervello</b>: prima di una saccade i neuroni parietali rispondono in anticipo alle conseguenze del movimento <span class="cite" style="display:block;margin-top:6px">Duhamel et al. 1992 · in Nijhawan 2008</span></p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 17 · PIANIFICARE === -->
+<section class="slide" id="s-17" data-num="17" data-section="Atto 3 · Il world model (V-JEPA 2)">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Atto 3 · Pianificare</p><h2 class="reveal">Immaginare le conseguenze, scegliere l’<em>azione</em></h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-cem" data-w="1000" data-h="620" aria-label="Demo del Cross-Entropy Method in uno spazio delle rappresentazioni bidimensionale"></canvas>
+      <div class="col">
+        <div class="eq reveal">E(â₁:T) = ‖ P(â₁:T ; sₖ, zₖ) − z<span class="c">goal</span> ‖₁</div>
+        <p class="lead reveal"><b>Cross-Entropy Method</b>: si campionano azioni da gaussiane, si tengono le migliori, si aggiornano media e varianza.</p>
+        <p class="body reveal">Pick-and-place <b>zero-shot</b> con bracci Franka in due laboratori mai visti, senza ricompense.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 18 · PUNTO CULMINANTE === -->
+<section class="slide" id="s-18" data-num="18" data-section="Chiusura">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Il punto</p><h2 class="reveal">Pixel o spazio latente: cosa predice il <em>cervello</em>?</h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-cosmos-time" data-w="1000" data-h="620" aria-label="Confronto tra Cosmos e V-JEPA 2-AC: tempo per azione"></canvas>
+      <div class="col">
+        <ol class="nl">
+          <li class="reveal"><b class="t">Nijhawan 1994</b>Estrapolazione della posizione</li>
+          <li class="reveal"><b class="t">PredNet 2020</b>Predizione appresa dei pixel</li>
+          <li class="reveal"><b class="t">V-JEPA 2 · 2025</b>Predizione appresa di rappresentazioni</li>
+        </ol>
+        <p class="body reveal">Probabilmente il cervello predice a <b>più livelli insieme</b>: retina, V1, MT, aree motorie.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 18a · SUCCESSO NEI COMPITI === -->
+<section class="slide demo-slide" id="s-18a" data-num="18a" data-section="Chiusura">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Il punto</p><h2 class="reveal"><em>Successo</em> nei compiti</h2></header>
+    <canvas class="reveal" id="cv-cosmos-succ" data-w="1600" data-h="720" aria-label="Confronto tra Cosmos e V-JEPA 2-AC: successo nei compiti"></canvas>
+    <p class="cap reveal">Cosmos: world model generativo sull’immagine (diffusione latente, 7B). Laboratorio 2, Assran et al. 2025.</p>
+  </div>
+  </section>
+
+<!-- === 19 · AUTISMO === -->
+<section class="slide" id="s-19" data-num="19" data-section="Chiusura">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Quando la predizione funziona diversamente</p><h2 class="reveal">Autismo: prior più deboli, percezione più legata ai <em>dati</em></h2></header>
+    <div class="row">
+      <canvas class="reveal" id="cv-bayes-typ" data-w="1000" data-h="620" aria-label="Prior, verosimiglianza e posterior in un modello bayesiano della percezione: profilo tipico"></canvas>
+      <div class="col">
+        <p class="lead reveal">Con prior attenuati la percezione è più «veridica»: meno illusioni, ma più sovraccarico sensoriale.</p>
+        <p class="lead reveal">Insistenza sulla routine: è difficile <b>predire il cambiamento</b>.</p>
+      </div>
+    </div>
+  </div>
+  </section>
+
+<!-- === 19a · IPO-PRIOR === -->
+<section class="slide demo-slide" id="s-19a" data-num="19a" data-section="Chiusura">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Quando la predizione funziona diversamente</p><h2 class="reveal"><em>Ipo-prior</em></h2></header>
+    <canvas class="reveal" id="cv-bayes-hypo" data-w="1600" data-h="720" aria-label="Prior ampio, verosimiglianza e posterior: profilo ipo-prior"></canvas>
+    <p class="cap reveal">In un modello a codifica predittiva: più peso all’errore di predizione, meno alla predizione.</p>
+  </div>
+  </section>
+
+<!-- === 20 · CONCLUSIONI === -->
+<section class="slide" id="s-20" data-num="20" data-section="Chiusura">
+  <div class="wrap mid">
+    <p class="kicker reveal">Conclusioni</p>
+    <h1 class="stmt reveal" style="font-size:100px">Vedere il presente richiede di <em>predirlo</em></h1>
+    <ol class="nl wide" style="margin-top:44px;max-width:1400px">
+      <li class="reveal"><b class="t">Il fenomeno</b>Il flash-lag è la traccia visibile di un sistema visivo che proietta in avanti ciò che si muove.</li>
+      <li class="reveal"><b class="t">Il principio</b>Un obiettivo semplice, predire il futuro, basta a far emergere proprietà dei neuroni e della percezione.</li>
+      <li class="reveal"><b class="t">La frontiera</b>Le AI più recenti predicono rappresentazioni astratte invece di pixel, e così riescono ad agire.</li>
+    </ol>
+    <p class="lead reveal" style="margin-top:44px;color:var(--y2)">Domanda aperta: il cervello predice i pixel, o <b>ciò che conta</b>?</p>
+    <p class="big reveal" style="margin-top:22px">Grazie.</p>
+  </div>
+  </section>
+
+<!-- === 21 · RIFERIMENTI === -->
+<section class="slide" id="s-21" data-num="21" data-section="Riferimenti">
+  <div class="wrap">
+    <header class="head"><p class="kicker reveal">Riferimenti</p><h2 class="reveal">Articoli <em>citati</em></h2></header>
+    <div class="dbt reveal" style="margin-top:34px">
+      <div><span class="t">Atto 1 · Il fenomeno</span>
+        <p style="font-size:24px;line-height:1.4"><b>Nijhawan R. (1994)</b> Motion extrapolation in catching. <i>Nature</i> 370:256–257.<br>
+        <b>Nijhawan R. (2008)</b> Visual prediction: Psychophysics and neurophysiology of compensation for time delays. <i>Behavioral and Brain Sciences</i> 31:179–239.<br>
+        Lamme &amp; Roelfsema 2000 · Metzger 1932 · MacKay 1958 · Baldo &amp; Klein 1995 · Eagleman &amp; Sejnowski 2000 · Khurana &amp; Nijhawan 1995 · Maus &amp; Nijhawan 2006 · Berry et al. 1999 · Schwartz et al. 2007 · Maus et al. 2013 · Schellekens et al. 2016 · Hogendoorn &amp; Burkitt 2018</p></div>
+      <div><span class="t">Atto 2 · PredNet</span>
+        <p style="font-size:24px;line-height:1.4"><b>Lotter W., Kreiman G., Cox D. (2020)</b> A neural network trained to predict future video frames mimics critical properties of biological neuronal responses and perception. arXiv:1805.10734 (versione pubblicata su <i>Nature Machine Intelligence</i>).<br>
+        Rao &amp; Ballard 1999 · Barlow 1961 · Del Viva et al. 2013 · Meyer &amp; Olson 2011 (<i>PNAS</i>) · Lee &amp; Nguyen 2001 (<i>PNAS</i>) · Wojtach et al. 2008</p></div>
+      <div><span class="t">Atto 3 · V-JEPA 2</span>
+        <p style="font-size:24px;line-height:1.4"><b>Assran M. et al. (2025)</b> V-JEPA 2: Self-Supervised Video Models Enable Understanding, Prediction and Planning. arXiv:2506.09985 (preprint).<br>
+        Duhamel et al. 1992 · Nijhawan 2008</p></div>
+    </div>
+  </div>
+  </section>
+
+<!-- === R1 · LE SEI SPIEGAZIONI ALTERNATIVE === -->
+<!-- === R2 · CORREZIONE DELLA PREDIZIONE === -->
+<!-- === R3 · METODI === -->
+<!-- === R4 · PREDNET: EQUAZIONI === -->
+<!-- === R5 · COSMOS VS V-JEPA 2-AC === -->
+<!-- === R6 · COSA POTREMMO MISURARE === -->
+<!-- === R7 · REICHARDT === -->
+<!-- === R7a · REICHARDT, MOTO VERSO SINISTRA === -->
+</main>
+</div>
+
+<!-- === NOTE DEL RELATORE (pannello, tasto N) === -->
+<div id="notesPanel" aria-live="polite"></div>
+
+<!-- === MODIFICA INLINE (hotzone in alto a sinistra, tasto E) === -->
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="Modifica testi (E)">✎ Modifica</button>
+
+<!-- === SCRIPT (ordine fisso: la build li incorpora così) === -->
+<script>
+/* ===========================================
+   CORE: palette, helper grafici e registro delle demo
+   Contratto condiviso da tutti i file in src/demos/*.js.
+   Ogni demo è un'animazione in loop SENZA controlli: gira da sola
+   solo mentre la sua slide è attiva, e riparte da t=0 quando ci si entra.
+   =========================================== */
+(function () {
+  'use strict';
+
+  /* === PALETTE (Cronofotografia: lastra nera, argento, un rosso, un blu cianotipia) ===
+     I nomi delle chiavi restano quelli storici (yellow/teal/white) per non toccare le demo:
+     yellow = ciò che si muove / il presente   -> argento caldo
+     teal   = il flash / ciò che arriva        -> rosso
+     white  = terza categoria ed etichette     -> blu cianotipia */
+  const C = {
+    navy: '#0E0D0B', deep: '#080807', mid: '#1A1815',
+    yellow: '#EDE6D6', yellow2: 'rgba(237,230,214,0.62)', yellow3: 'rgba(237,230,214,0.30)',
+    em: '#E5533A',
+    teal: '#E5533A', tealDim: 'rgba(229,83,58,0.38)',
+    white: '#9DBBD6', whiteDim: 'rgba(157,187,214,0.38)',
+    border: 'rgba(237,230,214,0.16)'
+  };
+
+  /* === FONT (gli stessi caricati nella pagina) === */
+  const FONT = {
+    serif: '"Instrument Serif", Georgia, serif',     // numeri grandi e titoli nel canvas
+    sans: '"Instrument Sans", system-ui, sans-serif', // etichette leggibili
+    mono: '"IBM Plex Mono", "Courier New", monospace' // valori, assi, annotazioni
+  };
+
+  /* Numero con virgola decimale italiana */
+  const fmt = (n, k) => n.toFixed(k).replace('.', ',');
+  const rad = a => a * Math.PI / 180;
+
+  /* Prepara un canvas ad alta densità leggendo data-w / data-h (dimensioni in px di palco 1920×1080).
+     Ritorna {x: contesto 2D già scalato, w, h, canvas}. */
+  function hd(canvas) {
+    const w = +canvas.dataset.w, h = +canvas.dataset.h;
+    canvas.width = w * 2; canvas.height = h * 2;
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+    const x = canvas.getContext('2d');
+    x.setTransform(2, 0, 0, 2, 0, 0);
+    return { x, w, h, canvas };
+  }
+
+  /* Testo nel canvas. o = {size, weight, color, align, base, font:'sans'|'mono'|'serif', italic} */
+  function label(x, t, px, py, o = {}) {
+    const fam = FONT[o.font || 'sans'];
+    x.font = (o.italic ? 'italic ' : '') + (o.weight || 400) + ' ' + (o.size || 22) + 'px ' + fam;
+    x.fillStyle = o.color || C.yellow2;
+    x.textAlign = o.align || 'left';
+    x.textBaseline = o.base || 'alphabetic';
+    x.fillText(t, px, py);
+  }
+
+  /* Generatore pseudo-casuale riproducibile */
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  /* Stimolo di Nijhawan: barra centrale continua + segmenti esterni flashati.
+     o = {bar:true|false, flash: angolo|null, barColor, flashColor, lw} */
+  function rotor(x, cx, cy, R, ang, o = {}) {
+    const lw = o.lw || Math.max(6, R * 0.075);
+    x.lineCap = 'butt';
+    const seg = (a, r0, r1, col) => {
+      const c = Math.cos(rad(a)), s = Math.sin(rad(a));
+      x.strokeStyle = col; x.lineWidth = lw;
+      x.beginPath(); x.moveTo(cx + c * r0, cy + s * r0); x.lineTo(cx + c * r1, cy + s * r1); x.stroke();
+    };
+    if (o.bar !== false && o.ghost) {
+      for (let g = o.ghost; g >= 1; g--) {
+        x.globalAlpha = 0.5 * Math.pow(0.66, g);
+        seg(ang - g * (o.ghostStep || 7), -R * 0.62, R * 0.62, o.barColor || C.yellow);
+      }
+      x.globalAlpha = 1;
+    }
+    if (o.bar !== false) seg(ang, -R * 0.62, R * 0.62, o.barColor || C.yellow);
+    if (o.flash != null) { seg(o.flash, R * 0.7, R, o.flashColor || C.teal); seg(o.flash, -R, -R * 0.7, o.flashColor || C.teal); }
+    x.fillStyle = C.teal; x.beginPath(); x.arc(cx, cy, Math.max(3, R * 0.022), 0, 7); x.fill();
+  }
+
+  /* === REGISTRO DELLE DEMO ===
+     V.demo('cv-id', ({x, w, h, canvas}) => ({ step(dt, t) {...}, reset() {...} }))
+       - step(dt, t): chiamata a ogni frame SOLO se la slide che contiene il canvas è attiva.
+         dt = secondi dall'ultimo frame (max 0,05), t = secondi da quando si è entrati nella slide.
+       - reset(): opzionale, chiamata ogni volta che si entra nella slide.
+     Se il canvas non esiste nella pagina, la demo viene ignorata (utile per l'harness). */
+  const demos = [];
+  function demo(id, factory) {
+    const canvas = document.getElementById(id);
+    if (!canvas) { console.warn('[V.demo] canvas mancante:', id); return; }
+    try {
+      const api = factory(hd(canvas)) || {};
+      demos.push({ id, canvas, slide: canvas.closest('.slide'), api, t: 0 });
+    } catch (e) { console.error('[V.demo] errore in', id, e); }
+  }
+
+  /* Chiamata dal controller della presentazione quando cambia la slide attiva.
+     Se slideEl è null, tutte le demo presenti girano (modalità harness). */
+  let activeSlide = null, harness = false;
+  function activate(slideEl) {
+    activeSlide = slideEl;
+    demos.forEach(d => {
+      if (isOn(d)) { d.t = 0; if (d.api.reset) d.api.reset(); }
+    });
+  }
+  function runAll() { harness = true; demos.forEach(d => { d.t = 0; if (d.api.reset) d.api.reset(); }); }
+  const isOn = d => harness || (activeSlide && d.slide === activeSlide);
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // mai negativo al primo frame
+    for (const d of demos) {
+      if (!isOn(d) || !d.api.step) continue;
+      d.t += dt;
+      try { d.api.step(dt, d.t); } catch (e) { console.error('[V.demo] step', d.id, e); d.api.step = null; }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  window.V = { C, FONT, fmt, rad, hd, label, rng, rotor, demo, activate, runAll, demos };
+})();
+
+</script>
+<script>
+/* ===========================================
+   ATTO 1 · 12 animazioni in loop (nessun controllo)
+   cv-cover, cv-delay, cv-fl, cv-fl-freeze, cv-ext-on, cv-ext-off, cv-psy,
+   cv-cond-std, cv-cond-ini, cv-cond-ter, cv-berry-delay, cv-berry-ant
+   Contratto: vedi core.js (V.demo, step(dt,t), reset()).
+   Colori: giallo = oggetto in moto / presente · teal = flash / segnale che arriva · bianco = terza categoria.
+   =========================================== */
+(function () {
+  'use strict';
+  const { C, FONT, fmt, rad, label, rng, rotor } = V;
+  const TAU = Math.PI * 2;
+
+  /* ---------- helper locali ---------- */
+  /* testo con allineamento e clamp dentro il canvas (mai tagliato) */
+  function tx(x, t, px, py, o = {}) {
+    const W = x.canvas.width / 2;
+    const size = o.size || 22, fam = FONT[o.font || 'sans'];
+    x.font = (o.italic ? 'italic ' : '') + (o.weight || 400) + ' ' + size + 'px ' + fam;
+    const tw = x.measureText(t).width, al = o.align || 'left';
+    let left = al === 'center' ? px - tw / 2 : al === 'right' ? px - tw : px;
+    left = Math.max(10, Math.min(W - 10 - tw, left));
+    label(x, t, left, py, Object.assign({}, o, { align: 'left', size }));
+  }
+  const mono = (x, t, px, py, o = {}) => tx(x, t, px, py, Object.assign({ font: 'mono', size: 20 }, o));
+  const disc = (x, cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill(); };
+  const line = (x, x1, y1, x2, y2, col, lw, dash) => {
+    x.strokeStyle = col; x.lineWidth = lw || 1; x.setLineDash(dash || []);
+    x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke(); x.setLineDash([]);
+  };
+  /* parentesi orizzontale tra x1 e x2 a quota y (apertura verso l'alto) */
+  const bracket = (x, x1, x2, y, col) => {
+    x.strokeStyle = col; x.lineWidth = 2.5;
+    x.beginPath(); x.moveTo(x1, y - 9); x.lineTo(x1, y); x.lineTo(x2, y); x.lineTo(x2, y - 9); x.stroke();
+  };
+  /* rampa coseno 0→1→0 con periodo P */
+  const cosSweep = (t, P) => (1 - Math.cos(TAU * t / P)) / 2;
+
+  /* === cv-cover · 280×280 · copertina ===
+     Stimolo di Nijhawan: barra gialla a 30 giri/min (180°/s); ogni 1,6 s i segmenti esterni
+     lampeggiano in teal per 45 ms allineati alla barra. Tarare: FLASH_EVERY, FLASH_DUR, OMEGA. */
+  V.demo('cv-cover', ({ x, w, h }) => {
+    const OMEGA = 180, FLASH_EVERY = 1.6, FLASH_DUR = 0.045;
+    let a, next, ft, fa;
+    const reset = () => { a = 0; next = 1.4; ft = 0; fa = null; };
+    reset();
+    return {
+      reset,
+      step(dt) {
+        a += OMEGA * dt; next -= dt;
+        if (ft > 0) { ft -= dt; if (ft <= 0) fa = null; }
+        if (next <= 0) { next = FLASH_EVERY; fa = a; ft = FLASH_DUR; }
+        x.clearRect(0, 0, w, h);
+        rotor(x, w / 2, h / 2, w * 0.43, a, { flash: fa, ghost: 7, ghostStep: 7 });
+      }
+    };
+  });
+
+  /* === cv-delay · 1000×620 · il ritardo neurale ===
+     Pallina su un righello 0-15 m, al rallentatore (x0,06). Cerchio giallo pieno = dov'è adesso;
+     cerchio teal tratteggiato = ciò che arriva in corteccia (ritardo fisso 100 ms).
+     La velocità oscilla 5→60→5 m/s con rampa coseno (ciclo PERIOD = 14 s) e la lettura in alto
+     è live. Tarare: PERIOD, SLOW, DELAY. */
+  V.demo('cv-delay', ({ x, w, h }) => {
+    const PERIOD = 14, SLOW = 0.06, L = 15, DELAY = 0.1;
+    const X = m => 60 + (m / L) * (w - 120);
+    let s;
+    const reset = () => { s = 0; };
+    reset();
+    return {
+      reset,
+      step(dt, t) {
+        const v = 5 + 55 * cosSweep(t, PERIOD), dx = v * DELAY;
+        s += v * SLOW * dt;
+        const cyc = L + dx + 1;
+        if (s >= cyc) s -= cyc;
+        const xt = s, xp = s - dx;
+        x.clearRect(0, 0, w, h);
+        const gy = h - 90, by = gy - 110, R = 24;
+        /* lettura live */
+        mono(x, 'v = ' + Math.round(v) + ' m/s  ·  Δt = 100 ms', 20, 44, { size: 26, color: C.yellow2 });
+        mono(x, 'Δx = v·Δt = ' + fmt(dx, 1) + ' m', 20, 96, { size: 38, color: C.white, weight: 700 });
+        mono(x, 'al rallentatore', w - 20, 44, { size: 20, align: 'right', color: C.yellow3 });
+        /* righello */
+        line(x, X(0), gy, X(L), gy, C.yellow2, 2);
+        for (let m = 0; m <= L; m++) {
+          line(x, X(m), gy, X(m), gy + (m % 5 ? 8 : 16), C.yellow2, 2);
+          if (m % 5 === 0) mono(x, m + ' m', X(m), gy + 46, { align: 'center', color: C.yellow2 });
+        }
+        const inT = xt >= 0 && xt <= L, inP = xp >= 0 && xp <= L;
+        if (inP) line(x, X(xp), by + R, X(xp), gy, C.tealDim, 2, [4, 5]);
+        if (inT) line(x, X(xt), by + R, X(xt), gy, C.yellow3, 2, [4, 5]);
+        if (inP) {
+          x.setLineDash([7, 6]); x.strokeStyle = C.teal; x.lineWidth = 3.5;
+          x.beginPath(); x.arc(X(xp), by, R, 0, TAU); x.stroke(); x.setLineDash([]);
+          tx(x, 'ciò che arriva in corteccia', X(xp), by - 46, { color: C.teal, align: 'center' });
+        }
+        if (inT) {
+          disc(x, X(xt), by, R, C.yellow);
+          tx(x, 'dov’è adesso', X(xt), by - 88, { color: C.yellow, align: 'center', weight: 500 });
+        }
+        if (inT && inP) {
+          const y = by + 46;
+          bracket(x, X(xp), X(xt), y, C.white);
+          mono(x, 'Δx = ' + fmt(dx, 1) + ' m', (X(xp) + X(xt)) / 2, y + 30, { size: 24, color: C.white, align: 'center', weight: 700 });
+        }
+      }
+    };
+  });
+
+  /* === cv-fl / cv-fl-freeze · flash-lag ===
+     Stimolo rotante a 30 giri/min. Un flash teal (40 ms) sui segmenti esterni a intervalli
+     casuali (1,2-1,8 s, seme fisso). Tarare: OMEGA, FLASH_DUR, GAP_MIN/GAP_VAR, FREEZE (solo freeze). */
+  function flashLagDemo(freeze) {
+    return ({ x, w, h }) => {
+      const OMEGA = 180, FLASH_DUR = 0.04, GAP_MIN = 1.2, GAP_VAR = 0.6, FREEZE = 2.2;
+      const R = freeze ? h * 0.40 : h * 0.45, cx = w / 2, cy = freeze ? h / 2 - 18 : h / 2;
+      let a, next, ft, fa, fz, r;
+      const reset = () => { a = 0; next = 1; ft = 0; fa = null; fz = 0; r = rng(freeze ? 11 : 5); };
+      reset();
+      return {
+        reset,
+        step(dt) {
+          x.clearRect(0, 0, w, h);
+          if (fz > 0) { /* fermo immagine: barra e segmenti allineati */
+            fz -= dt;
+            const g = rad(fa), ext = R * 1.1;
+            line(x, cx - Math.cos(g) * ext, cy - Math.sin(g) * ext, cx + Math.cos(g) * ext, cy + Math.sin(g) * ext, C.whiteDim, 1.5, [6, 6]);
+            rotor(x, cx, cy, R, fa, { flash: fa });
+            mono(x, 'fermo immagine nell’istante del flash: barra e segmenti allineati', w / 2, h - 22, { align: 'center', size: 22, color: C.white });
+            if (fz <= 0) { fa = null; ft = 0; next = GAP_MIN + r() * GAP_VAR; }
+            return;
+          }
+          a += OMEGA * dt; next -= dt;
+          if (ft > 0) { ft -= dt; if (ft <= 0) fa = null; }
+          if (next <= 0) {
+            fa = a; ft = FLASH_DUR; next = GAP_MIN + r() * GAP_VAR;
+            if (freeze) { fz = FREEZE; }
+          }
+          rotor(x, cx, cy, R, a, { flash: fa });
+        }
+      };
+    };
+  }
+  V.demo('cv-fl', flashLagDemo(false));
+  V.demo('cv-fl-freeze', flashLagDemo(true));
+
+  /* === cv-ext-on / cv-ext-off · modello di estrapolazione ===
+     Tre righe: mondo fisico (barra gialla + flash teal), ciò che percepiamo (ritardato di Δt = 80 ms,
+     dilatato x5 al rallentatore), confronto quando il flash diventa cosciente.
+     ext-on: la percezione estrapola, la barra percepita coincide con quella reale e supera il flash.
+     ext-off: la barra percepita è in ritardo (contorno tratteggiato) e al flash coincide con esso.
+     Tarare: SWEEP (secondi per attraversare), SLOW, DELAY. */
+  function extDemo(ext) {
+    return ({ x, w, h }) => {
+      const SLOW = 5, DELAY = 0.08, SWEEP = 6, FX = 0.3;
+      const X0 = 80, X1 = w - 70, SPAN = X1 - X0, V0 = SPAN / SWEEP, D = DELAY * SLOW;
+      const BW = 18, BH = 50, rowH = (h - 16) / 3;
+      let t0, s, prevPos, snap, flashes;
+      const reset = () => { t0 = 0; s = 0; prevPos = 0; snap = null; flashes = []; };
+      reset();
+      const pos = sv => X0 + (((sv % SPAN) + SPAN) % SPAN);
+      const bar = (px, y, col, dash) => {
+        x.fillStyle = col;
+        if (dash) { x.strokeStyle = col; x.lineWidth = 3; x.setLineDash([6, 5]); x.strokeRect(px - BW / 2, y, BW, BH); x.setLineDash([]); }
+        else x.fillRect(px - BW / 2, y, BW, BH);
+      };
+      return {
+        reset,
+        step(dt, t) {
+          s += V0 * dt;
+          const p = s % SPAN;
+          if (prevPos < FX * SPAN && p >= FX * SPAN) flashes.push({ t, x: pos(s), s });
+          prevPos = p;
+          flashes = flashes.filter(f => t - f.t < D + 0.6);
+          x.clearRect(0, 0, w, h);
+          const rows = [8, 8 + rowH, 8 + 2 * rowH];
+          const names = ['MONDO FISICO', 'CIÒ CHE PERCEPIAMO · ' + (ext ? 'CON ESTRAPOLAZIONE' : 'SENZA ESTRAPOLAZIONE'), 'CONFRONTO AL FLASH COSCIENTE'];
+          rows.forEach((y, i) => {
+            mono(x, names[i], 20, y + 22, { color: C.yellow2 });
+            line(x, X0 - 20, y + 150, X1 + 20, y + 150, C.border, 1.5);
+          });
+          mono(x, 'Δt = 80 ms · al rallentatore ×' + SLOW, w - 20, rows[0] + 22, { align: 'right', color: C.yellow3 });
+          const yF = o => o + 36, yB = o => o + 92;
+          /* mondo fisico */
+          bar(pos(s), yB(rows[0]), C.yellow);
+          flashes.forEach(f => { if (t - f.t < 0.14) bar(f.x, yF(rows[0]), C.teal); });
+          /* percezione */
+          const sp = ext ? s : s - V0 * D;
+          bar(pos(sp), yB(rows[1]), C.yellow, !ext);
+          flashes.forEach(f => {
+            const age = t - f.t - D;
+            if (age >= 0 && age < 0.3) bar(f.x, yF(rows[1]), C.teal);
+            if (age >= 0 && !f.done) { f.done = true; snap = { fx: f.x, mx: ext ? pos(f.s + V0 * D) : pos(f.s) }; }
+          });
+          tx(x, ext ? 'posizione estrapolata = posizione reale' : 'posizione percepita in ritardo', pos(sp), rows[1] + 150 + 22, { color: C.yellow, align: 'center' });
+          /* confronto */
+          if (snap) {
+            bar(snap.fx, yF(rows[2]), C.teal); bar(snap.mx, yB(rows[2]), C.yellow);
+            const gap = snap.mx - snap.fx;
+            if (Math.abs(gap) > 3) {
+              const y = rows[2] + 150 - 8;
+              bracket(x, snap.fx, snap.mx, y, C.white);
+              tx(x, 'flash-lag: la barra è avanti di v·Δt', snap.mx + 34, yB(rows[2]) + 32, { color: C.white });
+            } else tx(x, 'allineati: nessun effetto, ma vediamo il passato', snap.fx + 34, yB(rows[2]) + 32, { color: C.white });
+          } else mono(x, 'in attesa del flash…', X0, yB(rows[2]) + 32, { color: C.yellow3 });
+        }
+      };
+    };
+  }
+  V.demo('cv-ext-on', extDemo(true));
+  V.demo('cv-ext-off', extDemo(false));
+
+  /* === cv-psy · 1000×620 · esperimento psicofisico (dati simulati) ===
+     In alto: riquadro con lo stimolo di una prova (barra che ruota + flash con l'offset della prova)
+     e la risposta. Sotto: proporzione «davanti» per offset e curva gaussiana cumulativa adattata.
+     28 prove (4 per ciascuno dei 7 offset, ordine casuale a seme fisso), osservatore simulato con
+     PSE = 12° e sigma = 4°. Una prova ogni TRIAL s; a fine prove pausa HOLD s, poi riparte da vuoto.
+     Ciclo = 28*TRIAL + HOLD = 16,6 s. Tarare: TRIAL, HOLD, SEED. */
+  V.demo('cv-psy', ({ x, w, h }) => {
+    const LEVELS = [-5, 0, 5, 10, 15, 20, 25], REP = 4, OMEGA = 180, PSE = 12, SIGMA = 4;
+    const TRIAL = 0.45, HOLD = 4, SEED = 5, FLASH_AT = 0.14, FLASH_DUR = 0.07, RESP_AT = 0.32;
+    const NT = LEVELS.length * REP, CYCLE = NT * TRIAL + HOLD;
+    function Phi(z) {
+      const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+      const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2);
+      return z >= 0 ? (1 + y) / 2 : (1 - y) / 2;
+    }
+    /* sequenza delle prove: ordine mescolato + risposta dell'osservatore simulato */
+    const r = rng(SEED);
+    const order = [];
+    LEVELS.forEach((l, i) => { for (let j = 0; j < REP; j++) order.push(i); });
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    const ra = rng(SEED + 100);
+    const trials = order.map(i => ({ i, off: LEVELS[i], ahead: r() < 0.02 + 0.96 * Phi((LEVELS[i] - PSE) / SIGMA), a0: ra() * 360 }));
+    let doneN = -1, data, fitRes;
+    function fit() {
+      let best = null; const tot = data.reduce((s, d) => s + d.n, 0);
+      if (tot < 5) return null;
+      for (let mu = -10; mu <= 35; mu += 0.25) for (let sg = 1; sg <= 15; sg += 0.25) {
+        let ll = 0;
+        LEVELS.forEach((l, i) => { const d = data[i]; if (!d.n) return; const p = 0.02 + 0.96 * Phi((l - mu) / sg); ll += d.k * Math.log(p) + (d.n - d.k) * Math.log(1 - p); });
+        if (!best || ll > best.ll) best = { ll, mu, sg };
+      }
+      return best;
+    }
+    function build(n) {
+      data = LEVELS.map(() => ({ n: 0, k: 0 }));
+      for (let k = 0; k < n; k++) { const d = data[trials[k].i]; d.n++; if (trials[k].ahead) d.k++; }
+      fitRes = fit(); doneN = n;
+    }
+    const reset = () => { doneN = -1; };
+    // layout
+    const L = 100, R = w - 24, Tp = 300, B = 520, xmin = -10, xmax = 30;
+    const X = v => L + (v - xmin) / (xmax - xmin) * (R - L), Y = p => B - p * (B - Tp);
+    return {
+      reset,
+      step(dt, t) {
+        const tt = Math.max(0, t) % CYCLE;
+        const k = Math.min(NT - 1, Math.floor(tt / TRIAL)), inTrials = tt < NT * TRIAL;
+        const el = tt - k * TRIAL;
+        const nDone = inTrials ? k + (el >= RESP_AT ? 1 : 0) : NT;
+        if (nDone !== doneN) build(nDone);
+        x.clearRect(0, 0, w, h);
+        /* riquadro stimolo */
+        const PX = 10, PY = 10, PS = 250, cx = PX + PS / 2, cy = PY + PS / 2;
+        x.fillStyle = C.deep; x.fillRect(PX, PY, PS, PS);
+        const tr = trials[k];
+        if (inTrials) {
+          const ang = tr.a0 + OMEGA * el, fAng = tr.a0 + OMEGA * FLASH_AT + tr.off;
+          const showF = el >= FLASH_AT && el < FLASH_AT + FLASH_DUR;
+          if (el < RESP_AT) rotor(x, cx, cy, 108, ang, { flash: showF ? fAng : null });
+          else { disc(x, cx, cy, 5, C.white); tx(x, 'davanti o dietro?', cx, cy + 62, { color: C.white, align: 'center' }); }
+          mono(x, 'prova ' + (k + 1) + ' / ' + NT, 290, 52, { size: 28, color: C.white });
+          mono(x, 'flash: ' + (tr.off > 0 ? '+' : '') + tr.off + '° dalla barra', 290, 98, { size: 22, color: C.yellow2 });
+          if (el >= RESP_AT) mono(x, 'risposta: ' + (tr.ahead ? 'davanti' : 'dietro'), 290, 148, { size: 28, color: C.teal, weight: 700 });
+        } else {
+          rotor(x, cx, cy, 108, tr.a0 + OMEGA * tt, {});
+          mono(x, NT + ' prove · fine', 290, 52, { size: 28, color: C.white });
+        }
+        mono(x, 'osservatore simulato', 290, 214, { size: 20, color: C.yellow3 });
+        /* grafico */
+        for (let p = 0; p <= 1.001; p += 0.25) {
+          line(x, L, Y(p), R, Y(p), C.border, 1);
+          mono(x, fmt(p, 2), L - 12, Y(p) + 7, { align: 'right', color: C.yellow2 });
+        }
+        for (let v = xmin; v <= xmax; v += 10) mono(x, v + '°', X(v), B + 32, { align: 'center', color: C.yellow2 });
+        for (let v = xmin; v <= xmax; v += 5) line(x, X(v), B, X(v), B + 8, C.yellow2, 1.5);
+        tx(x, 'spostamento del flash (+ = avanti nel verso di rotazione)', (L + R) / 2, B + 72, { align: 'center', color: C.yellow2 });
+        tx(x, 'proporzione «davanti»', L, Tp - 18, { color: C.yellow2 });
+        line(x, X(0), Tp, X(0), B, C.yellow2, 1.5, [5, 6]);
+        tx(x, 'allineamento fisico', X(0) + 10, Tp + 24, { color: C.yellow3 });
+        const f = fitRes;
+        if (f) {
+          x.strokeStyle = C.yellow; x.lineWidth = 3.5; x.beginPath();
+          for (let v = xmin; v <= xmax; v += 0.25) { const p = 0.02 + 0.96 * Phi((v - f.mu) / f.sg); v === xmin ? x.moveTo(X(v), Y(p)) : x.lineTo(X(v), Y(p)); }
+          x.stroke();
+          if (f.mu > xmin && f.mu < xmax) {
+            line(x, X(f.mu), Y(0.5), X(f.mu), B, C.teal, 2.5, [7, 6]);
+            line(x, L, Y(0.5), X(f.mu), Y(0.5), C.teal, 2.5, [7, 6]);
+            const ms = f.mu / OMEGA * 1000;
+            mono(x, 'PSE ≈ ' + fmt(f.mu, 1) + '°', R - 10, Y(0.28), { size: 30, color: C.teal, weight: 700, align: 'right' });
+            mono(x, '≈ ' + Math.round(ms) + ' ms a 30 giri/min', R - 10, Y(0.28) + 34, { size: 22, color: C.teal, align: 'right' });
+          }
+        }
+        LEVELS.forEach((l, i) => {
+          const d = data[i]; if (!d.n) return;
+          disc(x, X(l), Y(d.k / d.n), 7 + d.n * 0.9, C.white);
+        });
+      }
+    };
+  });
+
+  /* === cv-cond-std / cv-cond-ini / cv-cond-ter · condizioni critiche ===
+     Ciclo di CYC = 2,6 s, barra a 150°/s (l'angolo prosegue tra i cicli).
+     std: la barra ruota sempre, il flash arriva a metà ciclo (1,3 s).
+     ini (flash-initiated): la barra compare insieme al flash (0,7 s) e da lì ruota fino a 2,1 s.
+     ter (flash-terminated): la barra sparisce nell'istante del flash (1,7 s).
+     Il flash (40 ms) resta all'angolo che la barra aveva all'istante del flash.
+     Tarare: CYC, OMEGA, FLASH_AT, VIS. */
+  function condDemo(mode) {
+    return ({ x, w, h }) => {
+      const CYC = 2.6, OMEGA = 150, FLASH_DUR = 0.04;
+      const FLASH_AT = { std: 1.3, ini: 0.7, ter: 1.7 }[mode];
+      const vis = c => mode === 'std' ? true : mode === 'ini' ? (c >= 0.7 && c < 2.1) : c < 1.7;
+      const cx = w / 2, cy = h / 2, R = h * 0.42;
+      let fa, lastC;
+      const reset = () => { fa = null; lastC = 0; };
+      reset();
+      return {
+        reset,
+        step(dt, t) {
+          t = Math.max(0, t); const c = t % CYC, a = OMEGA * t;
+          if (c < lastC) fa = null;
+          if (lastC < FLASH_AT && c >= FLASH_AT) fa = OMEGA * (t - (c - FLASH_AT));
+          lastC = c;
+          const fl = c >= FLASH_AT && c < FLASH_AT + FLASH_DUR;
+          x.clearRect(0, 0, w, h);
+          rotor(x, cx, cy, R, a, { bar: vis(c), flash: fl ? fa : null });
+        }
+      };
+    };
+  }
+  V.demo('cv-cond-std', condDemo('std'));
+  V.demo('cv-cond-ini', condDemo('ini'));
+  V.demo('cv-cond-ter', condDemo('ter'));
+
+  /* === cv-berry-delay / cv-berry-ant · retina che anticipa (schema) ===
+     In alto una barra gialla attraversa la pista; sotto, una fila di cellule gangliari e il profilo
+     della loro attività (teal). La linea tratteggiata è il bordo anteriore della barra.
+     delay: il picco di attività segue la barra con un ritardo (LAG).
+     ant: il picco coincide con il bordo anteriore (anticipazione, Berry et al. 1999).
+     Tarare: PERIOD (s per attraversamento), LAG, SIG (larghezza del picco). */
+  function berryDemo(ant) {
+    return ({ x, w, h }) => {
+      const PERIOD = 8, N = 40, X0 = 70, X1 = w - 70, SPAN = X1 - X0;
+      const BW = 56, BH = 40, LAG = 0.1 * SPAN, SIG = 0.04 * SPAN;
+      const trackY = h * 0.21, cy = h * 0.78, peak = h * 0.33;
+      const total = SPAN + 2 * LAG;
+      return {
+        step(dt, t) {
+          const bc = X0 - LAG + ((Math.max(0, t) / PERIOD) % 1) * total, lead = bc + BW / 2;
+          const c = ant ? lead - 6 : bc - LAG;
+          x.clearRect(0, 0, w, h);
+          mono(x, 'STIMOLO', X0, 38, { color: C.yellow2 });
+          mono(x, 'moto →', X1, 38, { align: 'right', color: C.yellow2 });
+          line(x, X0 - 20, trackY + BH / 2 + 14, X1 + 20, trackY + BH / 2 + 14, C.border, 2);
+          x.fillStyle = C.yellow; x.fillRect(bc - BW / 2, trackY - BH / 2, BW, BH);
+          line(x, lead, trackY - BH / 2 - 8, lead, cy + 30, C.white, 2, [6, 7]);
+          tx(x, 'bordo anteriore', lead + 12, trackY - BH / 2 - 14, { color: C.white });
+          /* profilo di attività */
+          const base = cy - 34;
+          x.strokeStyle = C.teal; x.lineWidth = 4; x.beginPath();
+          for (let px = X0; px <= X1; px += 4) {
+            const rr = Math.exp(-((px - c) ** 2) / (2 * SIG * SIG)), y = base - rr * peak;
+            px === X0 ? x.moveTo(px, y) : x.lineTo(px, y);
+          }
+          x.stroke();
+          /* cellule */
+          for (let i = 0; i < N; i++) {
+            const px = X0 + i * SPAN / (N - 1), rr = Math.exp(-((px - c) ** 2) / (2 * SIG * SIG));
+            disc(x, px, cy, 12, C.border);
+            if (rr > 0.02) { x.globalAlpha = rr; disc(x, px, cy, 12, C.teal); x.globalAlpha = 1; }
+          }
+          mono(x, 'ATTIVITÀ DELLE CELLULE GANGLIARI', X0, cy + 62, { color: C.yellow2 });
+          /* etichetta del picco */
+          const pk = ant ? 'picco in anticipo sul bordo' : 'picco in ritardo sulla barra';
+          if (c > X0 && c < X1) tx(x, pk, ant ? c + 20 : c - 20, base - peak - 14, { color: C.teal, align: ant ? 'left' : 'right' });
+          mono(x, 'schema illustrativo, non dati', w - 20, h - 18, { align: 'right', size: 20, color: C.yellow3 });
+        }
+      };
+    };
+  }
+  V.demo('cv-berry-delay', berryDemo(false));
+  V.demo('cv-berry-ant', berryDemo(true));
+})();
+
+</script>
+<script>
+/* ===========================================
+   ATTO 2 · codifica predittiva, PredNet, proprietà emergenti, flash-lag, limite dei pixel
+   12 animazioni in loop senza controlli (vedi core.js per il contratto).
+   =========================================== */
+(function () {
+  'use strict';
+  const { C, FONT, fmt, rad, label, rng, rotor } = V;
+  const TAU = Math.PI * 2;
+  const WHITE2 = 'rgba(157,187,214,0.62)';
+
+  /* ---------- helper locali ---------- */
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ease = p => 0.5 - 0.5 * Math.cos(Math.PI * clamp(p, 0, 1));
+  /* valore 0→1→0 con ease coseno, periodo P secondi */
+  const sweep = (t, P) => 0.5 - 0.5 * Math.cos(TAU * t / P);
+
+  function arrow(x, pts, col, lw) {
+    x.strokeStyle = col; x.lineWidth = lw || 2; x.lineJoin = 'miter';
+    x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke();
+    const a = pts[pts.length - 2], b = pts[pts.length - 1], g = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    x.fillStyle = col; x.beginPath(); x.moveTo(b[0], b[1]);
+    x.lineTo(b[0] - 13 * Math.cos(g - 0.42), b[1] - 13 * Math.sin(g - 0.42));
+    x.lineTo(b[0] - 13 * Math.cos(g + 0.42), b[1] - 13 * Math.sin(g + 0.42));
+    x.closePath(); x.fill();
+  }
+  function along(pts, f) {
+    let L = 0; const s = [];
+    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); s.push(d); L += d; }
+    let r = f * L;
+    for (let i = 0; i < s.length; i++) {
+      if (r <= s[i]) { const q = s[i] ? r / s[i] : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * q, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * q]; }
+      r -= s[i];
+    }
+    return pts[pts.length - 1];
+  }
+  function box(x, X, Y, W, H, stroke) {
+    x.fillStyle = C.deep; x.fillRect(X, Y, W, H);
+    x.strokeStyle = stroke; x.lineWidth = 2; x.strokeRect(X, Y, W, H);
+  }
+  function dot(x, p, r, col) { x.fillStyle = col; x.beginPath(); x.arc(p[0], p[1], r, 0, TAU); x.fill(); }
+  function axes(x, L, R, T, B, xl, yl) {
+    x.strokeStyle = C.yellow2; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(L, T); x.lineTo(L, B); x.lineTo(R, B); x.stroke();
+    if (xl) label(x, xl, (L + R) / 2, B + 44, { size: 22, align: 'center' });
+    x.save(); x.translate(L - 26, (T + B) / 2); x.rotate(-Math.PI / 2);
+    label(x, yl, 0, 0, { size: 22, align: 'center' }); x.restore();
+  }
+  /* curva disegnata progressivamente fino alla frazione p */
+  function curveP(x, f, x0, x1, X, Y, col, lw, dash, p) {
+    x.strokeStyle = col; x.lineWidth = lw || 3.5; x.setLineDash(dash || []); x.beginPath();
+    const n = Math.max(1, Math.round(300 * p));
+    let lv = x0;
+    for (let i = 0; i <= n; i++) {
+      lv = x0 + (x1 - x0) * p * i / n;
+      const px = X(lv), py = Y(f(lv)); i ? x.lineTo(px, py) : x.moveTo(px, py);
+    }
+    x.stroke(); x.setLineDash([]);
+    if (p > 0 && p < 1) dot(x, [X(lv), Y(f(lv))], 7, col);
+  }
+  const caption = (x, R, h) => label(x, 'andamenti qualitativi, non dati originali', R, h - 12, { font: 'mono', size: 20, align: 'right', color: C.yellow3 });
+
+  /* === cv-pc · codifica predittiva: il peso della predizione sale 0→0,95→0 === */
+  V.demo('cv-pc', ({ x, w, h }) => {
+    const N = 240, r = rng(3), I = [];
+    for (let i = 0; i < N; i++) {
+      let v = 0.3; if (i > 40) v = 0.75; if (i > 95) v = 0.45; if (i > 130) v = 0.45 + (i - 130) * 0.004; if (i > 175) v = 0.9; if (i > 205) v = 0.2;
+      I.push(v + (r() - 0.5) * 0.03);
+    }
+    const K = 6, SG = 3, g = [];
+    for (let k = -K; k <= K; k++) g.push(k === 0 ? 0 : Math.exp(-k * k / (2 * SG * SG)));
+    const gs = g.reduce((a, b) => a + b, 0);
+    const smooth = I.map((_, i) => { let s = 0; for (let k = -K; k <= K; k++) { const j = Math.min(N - 1, Math.max(0, i + k)); s += g[k + K] * I[j]; } return s / gs; });
+    const eI = I.reduce((s, v) => s + v * v, 0);
+    const L = 20, R = w - 20, X = i => L + i / (N - 1) * (R - L);
+    const rows = [
+      { y: 62, lab: 'SEGNALE', col: C.white, zero: false },
+      { y: 238, lab: 'PREDIZIONE (media pesata dei vicini)', col: C.yellow, zero: false },
+      { y: 414, lab: 'ERRORE (ciò che viene trasmesso)', col: C.teal, zero: true }];
+    const HH = 116;
+    return {
+      step(dt, t) {
+        const wv = 0.95 * sweep(t, 12);
+        const Pd = smooth.map(v => wv * v), E = I.map((v, i) => v - Pd[i]);
+        const eE = E.reduce((s, v) => s + v * v, 0), en = Math.round(100 * eE / eI);
+        x.clearRect(0, 0, w, h);
+        label(x, 'peso = ' + fmt(wv, 2), L, 32, { font: 'mono', size: 24, color: C.yellow });
+        label(x, 'energia da trasmettere = ' + en + '%', R, 32, { font: 'mono', size: 24, color: C.teal, align: 'right' });
+        rows.forEach((rw, k) => {
+          const d = [I, Pd, E][k];
+          label(x, rw.lab, L, rw.y + 22, { font: 'mono', size: 20, color: rw.col });
+          const top = rw.y + 44, base = rw.zero ? top + HH / 2 : top + HH;
+          x.strokeStyle = C.border; x.lineWidth = 1.5; x.beginPath(); x.moveTo(L, base); x.lineTo(R, base); x.stroke();
+          x.strokeStyle = rw.col; x.lineWidth = 3; x.lineJoin = 'round'; x.beginPath();
+          d.forEach((v, i) => { const y = rw.zero ? base - v * HH * 0.5 : base - v * HH; i ? x.lineTo(X(i), y) : x.moveTo(X(i), y); });
+          x.stroke();
+        });
+      }
+    };
+  });
+
+  /* === architettura PredNet (condivisa dalle 3 varianti) === */
+  function makeArch(mode, W, H, sc) {
+    const sub = ['₀', '₁'], mods = [[1, 46], [0, 346]], paths = [];
+    mods.forEach(([l, y]) => {
+      paths.push({ k: 'down', p: [[260, y + 38], [330, y + 38]] });
+      paths.push({ k: 'cmp', p: [[540, y + 38], [580, y + 38], [580, y + 96], [620, y + 96]] });
+      paths.push({ k: 'cmp', p: [[540, y + 178], [580, y + 178], [580, y + 120], [620, y + 120]] });
+      paths.push({ k: 'up', p: [[745, y + 70], [745, y - 22], [205, y - 22], [205, y]] });
+    });
+    paths.push({ k: 'down', p: [[100, 122], [100, 346]] });
+    paths.push({ k: 'down', p: [[100, 4], [100, 46]] });
+    paths.push({ k: 'up', p: [[815, 416], [815, 300], [435, 300], [435, 262]] });
+    paths.push({ k: 'up', p: [[855, 116], [855, 6]] });
+    paths.push({ k: 'in', p: [[435, 612], [435, 562]] });
+    const ox = (W - 900 * sc) / 2, oy = (H - 620 * sc) / 2;
+    return function (x, t) {
+      x.save(); x.translate(ox, oy); x.scale(sc, sc);
+      paths.forEach(pa => {
+        const on = mode === 'both' || (mode === 'up' && (pa.k === 'up' || pa.k === 'cmp')) || (mode === 'down' && pa.k === 'down') || pa.k === 'in';
+        const col = pa.k === 'up' ? C.teal : pa.k === 'down' ? C.yellow : C.white;
+        x.globalAlpha = on ? 1 : 0.16; arrow(x, pa.p, col, on ? 3 : 2);
+        if (on) for (let j = 0; j < 3; j++) dot(x, along(pa.p, ((t * 0.45) + j / 3) % 1), 6, col);
+        x.globalAlpha = 1;
+      });
+      mods.forEach(([l, y]) => {
+        box(x, 30, y, 230, 76, C.yellow);
+        label(x, 'R' + sub[l], 46, y + 32, { font: 'mono', size: 24, color: C.yellow, weight: 700 }); label(x, 'ConvLSTM', 46, y + 62, { size: 20 });
+        box(x, 330, y, 210, 76, C.yellow);
+        label(x, 'Â' + sub[l], 346, y + 32, { font: 'mono', size: 24, color: C.yellow, weight: 700 }); label(x, 'predizione', 346, y + 62, { size: 20 });
+        box(x, 330, y + 140, 210, 76, C.white);
+        label(x, 'A' + sub[l], 346, y + 172, { font: 'mono', size: 24, color: C.white, weight: 700 }); label(x, l ? 'input: errore L0' : 'input: frame', 346, y + 202, { size: 20 });
+        box(x, 620, y + 70, 250, 76, C.teal);
+        label(x, 'E' + sub[l], 636, y + 102, { font: 'mono', size: 24, color: C.teal, weight: 700 }); label(x, 'errore ON / OFF', 636, y + 132, { size: 20 });
+        label(x, 'LIVELLO ' + l, 116, y + 118, { font: 'mono', size: 20 });
+      });
+      label(x, 'frame xₜ', 447, 606, { font: 'mono', size: 20 });
+      label(x, 't−1', 738, 92, { font: 'mono', size: 20, align: 'right' });
+      label(x, 't−1', 738, 392, { font: 'mono', size: 20, align: 'right' });
+      label(x, 'da R₂', 112, 24, { font: 'mono', size: 20 });
+      label(x, 'liv. 2', 845, 74, { font: 'mono', size: 20, align: 'right' });
+      /* legenda */
+      x.fillStyle = C.yellow; x.fillRect(560, 589, 14, 14); label(x, 'predizioni', 582, 604, { size: 20, color: C.yellow });
+      x.fillStyle = C.teal; x.fillRect(715, 589, 14, 14); label(x, 'errori', 737, 604, { size: 20, color: C.teal });
+      x.restore();
+    };
+  }
+  /* === cv-arch-both · PredNet: predizioni e errori insieme === */
+  V.demo('cv-arch-both', ({ x, w, h }) => { const d = makeArch('both', w, h, 1); return { step(dt, t) { x.clearRect(0, 0, w, h); d(x, t); } }; });
+  /* === cv-arch-down · PredNet: solo il flusso delle predizioni (top-down) === */
+  V.demo('cv-arch-down', ({ x, w, h }) => { const d = makeArch('down', w, h, 1.12); return { step(dt, t) { x.clearRect(0, 0, w, h); d(x, t); } }; });
+  /* === cv-arch-up · PredNet: solo il flusso degli errori (bottom-up) === */
+  V.demo('cv-arch-up', ({ x, w, h }) => { const d = makeArch('up', w, h, 1.12); return { step(dt, t) { x.clearRect(0, 0, w, h); d(x, t); } }; });
+
+  /* === cv-onoff · errori ON/OFF: griglia 2×2, qualità della predizione 0→1→0 === */
+  V.demo('cv-onoff', ({ x, w, h }) => {
+    const PW = 470, PH = 206, GX = w - 2 * PW, S = 70, SH = 44, GAPX = GX / 3;
+    const T = [
+      ['A · frame reale', C.white], ['Â · predizione', C.yellow],
+      ['E⁺ · errore positivo (ON)', C.teal], ['E⁻ · errore negativo (OFF)', C.white]];
+    const cells = [[0, 0], [1, 0], [0, 1], [1, 1]];
+    return {
+      step(dt, t) {
+        const q = sweep(t, 10), d = (1 - q) * SH;
+        const xs = 24 + SH + ((t * 62) % (PW - S - 48 - SH));
+        x.clearRect(0, 0, w, h);
+        label(x, 'qualità della predizione = ' + fmt(q, 2), w / 2, 30, { font: 'mono', size: 24, color: C.yellow, align: 'center' });
+        T.forEach((tt, i) => {
+          const X0 = GAPX + cells[i][0] * PW, Y0 = 84 + cells[i][1] * 270, y = Y0 + (PH - S) / 2;
+          label(x, tt[0], X0, Y0 - 12, { font: 'mono', size: 22, color: tt[1], weight: 700 });
+          x.fillStyle = C.deep; x.fillRect(X0, Y0, PW, PH); x.strokeStyle = C.border; x.lineWidth = 2; x.strokeRect(X0, Y0, PW, PH);
+          if (i === 0) { x.fillStyle = C.white; x.fillRect(X0 + xs, y, S, S); }
+          if (i === 1) { x.fillStyle = C.yellow; x.fillRect(X0 + xs - d, y, S, S); }
+          if (i >= 2) {
+            x.strokeStyle = C.yellow3; x.lineWidth = 1.5; x.setLineDash([5, 5]); x.strokeRect(X0 + xs, y, S, S); x.setLineDash([]);
+            if (d > 0.8) { x.fillStyle = i === 2 ? C.teal : C.white; x.fillRect(i === 2 ? X0 + xs - d + S : X0 + xs - d, y, d, S); }
+            else label(x, '≈ 0', X0 + PW / 2, Y0 + PH - 20, { font: 'mono', size: 22, align: 'center' });
+          }
+        });
+      }
+    };
+  });
+
+  /* === proprietà emergenti: curve che si disegnano, restano, ripartono === */
+  /* ritorna {p: avanzamento 0..1 del disegno, a: opacità di uscita} per un ciclo di P secondi */
+  const cycle = (t, P, D) => { const tc = t % P; return { p: ease(tc / D), a: tc > P - 0.9 ? clamp((P - tc) / 0.9, 0, 1) : 1, tc }; };
+  const lblA = (p, from) => clamp((p - from) * 5, 0, 1);
+
+  /* === cv-em-0 · End-stopping: risposta in funzione della lunghezza della barra === */
+  V.demo('cv-em-0', ({ x, w, h }) => {
+    const sig = z => 1 / (1 + Math.exp(-z)), L = 120, R = w - 30, T = 30, B = h - 100;
+    const X = v => L + v / 10 * (R - L), Y = v => B - v * (B - T) * 0.9;
+    return {
+      step(dt, t) {
+        const c = cycle(t, 11, 5);
+        x.clearRect(0, 0, w, h);
+        axes(x, L, R, T, B, 'lunghezza della barra', 'risposta (u.a.)');
+        x.fillStyle = C.deep; x.fillRect(X(0), T, X(3) - X(0), B - T);
+        label(x, 'campo recettivo', X(1.5), T + 28, { size: 20, align: 'center' });
+        x.globalAlpha = c.a;
+        curveP(x, v => (1 - Math.exp(-v / 1.2)) * (1 - 0.55 * sig((v - 3.6) / 0.7)), 0, 10, X, Y, C.yellow, 4, null, c.p);
+        curveP(x, v => (1 - Math.exp(-v / 1.2)) * (1 - 0.15 * sig((v - 3.6) / 0.7)), 0, 10, X, Y, C.teal, 3.5, [10, 7], c.p);
+        x.globalAlpha = c.a * lblA(c.p, 0.8);
+        label(x, 'con feedback', X(9.8), Y(0.44) + 34, { size: 22, color: C.yellow, align: 'right' });
+        label(x, 'senza feedback', X(9.8), Y(0.85) - 16, { size: 22, color: C.teal, align: 'right' });
+        x.globalAlpha = 1;
+        caption(x, R, h);
+      }
+    };
+  });
+
+  /* === cv-em-1 · Dinamiche on/off: picco all'arrivo, calo, transitorio alla scomparsa === */
+  V.demo('cv-em-1', ({ x, w, h }) => {
+    const L = 140, R = w - 40, T = 40, B = h - 110;
+    const X = v => L + v / 3 * (R - L), Y = v => B - v * (B - T) * 0.9;
+    const f = v => { let r = 0.06; if (v > 0.55 && v < 2.05) r += 0.25 + 0.7 * Math.exp(-(v - 0.55) / 0.14); if (v >= 2.05) r += 0.6 * Math.exp(-(v - 2.05) / 0.16); if (v > 0.5 && v <= 0.55) r += 0.95 * (v - 0.5) / 0.05; if (v > 2 && v < 2.05) r = 0.31 + 0.6 * (v - 2) / 0.05; return r; };
+    return {
+      step(dt, t) {
+        const c = cycle(t, 11, 6);
+        x.clearRect(0, 0, w, h);
+        axes(x, L, R, T, B, 'tempo', 'risposta (u.a.)');
+        x.fillStyle = C.deep; x.fillRect(X(0.5), T, X(2) - X(0.5), B - T);
+        label(x, 'stimolo presente', X(1.25), T + 30, { size: 22, align: 'center' });
+        x.globalAlpha = c.a;
+        curveP(x, f, 0, 3, X, Y, C.teal, 4, null, c.p);
+        x.globalAlpha = c.a * lblA(c.p, 0.3);
+        label(x, 'arrivo', X(0.66), Y(1.0) - 8, { size: 22, color: C.white });
+        x.globalAlpha = c.a * lblA(c.p, 0.7);
+        label(x, 'scomparsa', X(2.14), Y(0.7) - 8, { size: 22, color: C.white });
+        x.globalAlpha = 1;
+        caption(x, R, h);
+      }
+    };
+  });
+
+  /* === cv-em-2 · Sequenze: risposta attesa vs inattesa, macaco IT e PredNet === */
+  V.demo('cv-em-2', ({ x, w, h }) => {
+    const L = 140, R = w - 40, T = 40, B = h - 110, bw = 170;
+    const Y = v => B - v * (B - T) * 0.9;
+    const g = [['Macaco IT', 0.5, 0.85], ['PredNet', 0.45, 0.8]];
+    return {
+      step(dt, t) {
+        const tc = t % 11, a = tc > 10.1 ? clamp((11 - tc) / 0.9, 0, 1) : 1;
+        x.clearRect(0, 0, w, h);
+        axes(x, L, R, T, B, '', 'risposta (u.a.)');
+        x.globalAlpha = a;
+        g.forEach((gg, j) => {
+          const cx = L + (R - L) * (0.27 + j * 0.46);
+          const p1 = ease((tc - 0.4 - j * 1.4) / 1.2), p2 = ease((tc - 1.2 - j * 1.4) / 1.2);
+          const y1 = B - (B - Y(gg[1])) * p1, y2 = B - (B - Y(gg[2])) * p2;
+          x.fillStyle = WHITE2; x.fillRect(cx - bw - 14, y1, bw, B - y1);
+          x.fillStyle = C.yellow; x.fillRect(cx + 14, y2, bw, B - y2);
+          label(x, gg[0], cx, B + 44, { size: 26, align: 'center', color: C.white });
+          x.globalAlpha = a * clamp(p1 * 2 - 1, 0, 1); label(x, 'attesa', cx - bw / 2 - 14, y1 - 12, { size: 22, align: 'center', color: C.white });
+          x.globalAlpha = a * clamp(p2 * 2 - 1, 0, 1); label(x, 'inattesa', cx + bw / 2 + 14, y2 - 12, { size: 22, align: 'center', color: C.yellow });
+          x.globalAlpha = a;
+        });
+        x.globalAlpha = 1;
+        caption(x, R, h);
+      }
+    };
+  });
+
+  /* === cv-em-3 · Contorni illusori: bordo reale, contorno illusorio, controllo === */
+  V.demo('cv-em-3', ({ x, w, h }) => {
+    const L = 140, R = w - 40, T = 40, B = h - 110;
+    const X = v => L + v / 0.6 * (R - L), Y = v => B - v * (B - T) * 0.9;
+    const bump = (v, p, a, s) => a * Math.exp(-((v - p) ** 2) / (2 * s * s));
+    return {
+      step(dt, t) {
+        const c = cycle(t, 11, 5.5);
+        x.clearRect(0, 0, w, h);
+        axes(x, L, R, T, B, 'tempo dall’inizio dello stimolo', 'risposta (u.a.)');
+        x.globalAlpha = c.a;
+        curveP(x, v => bump(v, 0.1, 1, 0.04), 0, 0.6, X, Y, C.white, 4, null, c.p);
+        curveP(x, v => bump(v, 0.2, 0.55, 0.05), 0, 0.6, X, Y, C.yellow, 4, null, c.p);
+        curveP(x, v => bump(v, 0.22, 0.22, 0.06), 0, 0.6, X, Y, WHITE2, 3.5, [10, 7], c.p);
+        x.globalAlpha = c.a * lblA(c.p, 0.4);
+        label(x, 'bordo reale', X(0.12) + 14, Y(1) + 6, { size: 22, color: C.white });
+        label(x, 'contorno illusorio', X(0.22) + 14, Y(0.55) - 12, { size: 22, color: C.yellow });
+        label(x, 'controllo', X(0.31), Y(0.2) - 8, { size: 22, color: WHITE2 });
+        x.globalAlpha = 1;
+        caption(x, R, h);
+      }
+    };
+  });
+
+  /* === flash-lag in PredNet === */
+  /* passo del rotore: 6° ogni 0,25 s; flash ogni 7 passi */
+  const rotStep = t => Math.floor(t / 0.25);
+
+  /* barre degli scarti angolari (valori come nel codice originale) */
+  function offsetsChart(x, L, R, top, rowH, t, W) {
+    const max = 8, X = v => L + v / max * (R - L);
+    const rows = [['Copia dell’ultimo frame', 'barra interna indietro', 6, WHITE2], ['PredNet', 'barra interna indietro', 1.4, C.yellow], ['PredNet, dopo il flash', 'barra esterna dietro l’interna', 6.8, C.teal]];
+    const tc = t % 11, a = tc > 10.1 ? clamp((11 - tc) / 0.9, 0, 1) : 1;
+    x.globalAlpha = a;
+    rows.forEach((r, i) => {
+      const y = top + i * rowH, p = ease((tc - 0.5 - i * 1.1) / 1.0);
+      label(x, r[0], 20, y + 22, { size: 22, color: C.white }); label(x, r[1], 20, y + 50, { size: 20 });
+      x.fillStyle = r[3]; x.fillRect(L, y + 8, (X(r[2]) - L) * p, 38);
+      x.globalAlpha = a * clamp(p * 2 - 1, 0, 1);
+      label(x, fmt(r[2], 1).replace(',0', '') + '°', X(r[2]) + 12, y + 36, { font: 'mono', size: 24, color: C.white });
+      x.globalAlpha = a;
+    });
+    x.strokeStyle = C.yellow2; x.lineWidth = 2; x.beginPath(); x.moveTo(L, top); x.lineTo(L, top + 3 * rowH - 10); x.stroke();
+    x.globalAlpha = 1;
+  }
+
+  /* === cv-pnfl-pred · predizione di PredNet (rotore) + scarti angolari === */
+  V.demo('cv-pnfl-pred', ({ x, w, h }) => ({
+    step(dt, t) {
+      const step = rotStep(t), th = step * 6, after = step % 7 === 1, pin = th - 1.4;
+      x.clearRect(0, 0, w, h);
+      rotor(x, w - 270, 175, 155, pin, { flash: after ? pin - 6.8 : null });
+      label(x, 'predizione di PredNet', 20, 62, { font: 'mono', size: 22, color: C.yellow, weight: 700 });
+      label(x, 'per il frame t', 20, 92, { font: 'mono', size: 22, color: C.yellow, weight: 700 });
+      label(x, '6° per passo', 20, 150, { font: 'mono', size: 20 });
+      label(x, 'un frame ogni 0,25 s', 20, 178, { font: 'mono', size: 20 });
+      offsetsChart(x, 380, w - 80, 372, 80, t, w);
+    }
+  }));
+
+  /* === cv-pnfl-real · input reale (rotore). Il grafico degli scarti non è incluso: riguarda solo la predizione === */
+  V.demo('cv-pnfl-real', ({ x, w, h }) => ({
+    step(dt, t) {
+      const step = rotStep(t), th = step * 6, fl = step % 7 === 0;
+      x.clearRect(0, 0, w, h);
+      rotor(x, w / 2, h / 2, 300, th, { flash: fl ? th : null });
+      label(x, 'frame reale t', 30, 50, { font: 'mono', size: 24, color: C.white, weight: 700 });
+      label(x, '6° per passo · un frame ogni 0,25 s', 30, h - 24, { font: 'mono', size: 22 });
+    }
+  }));
+
+  /* === cv-blur · il limite dei pixel: orizzonte 1→12→1 === */
+  V.demo('cv-blur', ({ x, w, h }) => {
+    const GW = 88, GH = 62, N = 90, PERIOD = 14;
+    const off = document.createElement('canvas'); off.width = GW; off.height = GH;
+    const oc = off.getContext('2d');
+    const hex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+    const YL = hex(C.yellow), DP = hex(C.deep), WH = hex(C.white);
+    const gauss = r => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); };
+    function texture(r) {
+      const tex = new Float32Array(GW * GH); for (let i = 0; i < tex.length; i++) tex[i] = r();
+      for (let k = 0; k < 2; k++) { const tt = tex.slice(); for (let yy = 1; yy < GH - 1; yy++) for (let xx = 1; xx < GW - 1; xx++) { const i = yy * GW + xx; tex[i] = (tt[i] * 2 + tt[i - 1] + tt[i + 1] + tt[i - GW] + tt[i + GW]) / 6; } }
+      return tex;
+    }
+    function ballAt(bx, by) {
+      const ball = new Float32Array(GW * GH);
+      for (let yy = 0; yy < GH; yy++) for (let xx = 0; xx < GW; xx++) { const d2 = (xx - bx) ** 2 + (yy - by) ** 2; ball[yy * GW + xx] = d2 < 16 ? 1 : (d2 < 30 ? Math.exp(-(d2 - 16) / 3) : 0); }
+      return ball;
+    }
+    /* texture media: indipendente dall'orizzonte, calcolata una volta sola */
+    const avgTex = new Float32Array(GW * GH);
+    for (let n = 0; n < N; n++) { const tx = texture(rng(500 + n)); for (let i = 0; i < avgTex.length; i++) avgTex[i] += tx[i] / N; }
+    const PW = 460, PH = Math.round(PW * GH / GW);
+    function paint(tex, ball, X0, Y0) {
+      const img = oc.createImageData(GW, GH);
+      for (let i = 0; i < GW * GH; i++) {
+        const tv = clamp((tex[i] - 0.5) * 2.2 + 0.5, 0, 1) * 0.45, b = ball[i];
+        for (let c = 0; c < 3; c++) { const base = DP[c] + (WH[c] - DP[c]) * tv; img.data[i * 4 + c] = base * (1 - b) + YL[c] * b; }
+        img.data[i * 4 + 3] = 255;
+      }
+      oc.putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(off, X0, Y0, PW, PH);
+      x.strokeStyle = C.border; x.lineWidth = 2; x.strokeRect(X0, Y0, PW, PH);
+    }
+    let key = '', cyc = -1, tex1 = null, z1 = 0;
+    return {
+      reset() { key = ''; cyc = -1; },
+      step(dt, t) {
+        const hz = Math.round(1 + 11 * sweep(t, PERIOD)), c = Math.floor(t / PERIOD);
+        const k = c + ':' + hz; if (k === key) return; key = k;
+        if (c !== cyc) { cyc = c; const r = rng(77 + 13 * c); tex1 = texture(r); z1 = gauss(r); }
+        const bx = 10 + 5 * hz, by1 = GH / 2 + z1 * 0.9 * hz;
+        /* media di N futuri possibili: texture media + palla con posizione y incerta */
+        const rr = rng(9001), ab = new Float32Array(GW * GH);
+        for (let n = 0; n < N; n++) { const b = ballAt(bx, GH / 2 + gauss(rr) * 0.9 * hz); for (let i = 0; i < ab.length; i++) ab[i] += b[i] / N; }
+        x.clearRect(0, 0, w, h);
+        label(x, 'orizzonte = ' + hz + (hz === 1 ? ' passo' : ' passi'), w / 2, 30, { font: 'mono', size: 24, color: C.yellow, align: 'center' });
+        const XA = 30, XB = w - 30 - PW, YP = 84;
+        label(x, 'UN FUTURO POSSIBILE', XA, YP - 12, { font: 'mono', size: 20, color: C.white });
+        label(x, 'PREDIZIONE IN PIXEL (MEDIA)', XB, YP - 12, { font: 'mono', size: 20, color: C.white });
+        paint(tex1, ballAt(bx, by1), XA, YP); paint(avgTex, ab, XB, YP);
+        /* pannello caratteristiche */
+        const FY = YP + PH + 44, FH = h - 14 - FY;
+        label(x, 'PREDIZIONE DI CARATTERISTICHE', XA, FY - 12, { font: 'mono', size: 20, color: C.white });
+        x.fillStyle = C.deep; x.fillRect(XA, FY, w - 2 * XA, FH); x.strokeStyle = C.border; x.lineWidth = 2; x.strokeRect(XA, FY, w - 2 * XA, FH);
+        const sd = 0.9 * hz;
+        const rows = [['oggetto', 'palla'], ['direzione', '→ destra'], ['velocità', '5 px/frame'], ['posizione x', String(10 + 5 * hz)], ['posizione y', '31 ± ' + fmt(sd, 1)], ['sfondo', 'scartato']];
+        const rh = FH / 3;
+        rows.forEach((r, i) => {
+          const cx = XA + 20 + (i >> 2 ? 0 : 0) + (i % 2) * ((w - 2 * XA) / 2), y = FY + (i >> 1) * rh + rh / 2 + 7, cw = (w - 2 * XA) / 2 - 40;
+          label(x, r[0], cx, y, { size: 22 });
+          label(x, r[1], cx + cw, y, { font: 'mono', size: 22, align: 'right', color: i === 5 ? C.yellow3 : C.yellow });
+        });
+      }
+    };
+  });
+})();
+
+</script>
+<script>
+/* ===========================================
+   ATTO 3 · V-JEPA, pianificazione, Cosmos, modello bayesiano, Reichardt
+   11 animazioni in loop, senza controlli.
+   Portate dalle demo interattive di vedere-il-presente.html e ridisegnate
+   con la palette Vellum (giallo = principale, teal = dati/in arrivo, bianco = terza categoria).
+   =========================================== */
+(function () {
+  'use strict';
+  const { C, FONT, fmt, label, rng, demo } = V;
+  const TAU2 = Math.PI * 2;
+
+  /* ---------- helper grafici (locali) ---------- */
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const ease = u => { u = clamp01(u); return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; };
+  const lerp = (a, b, u) => a + (b - a) * u;
+
+  function arrow(x, pts, col, lw, head, hs) {
+    x.strokeStyle = col; x.lineWidth = lw || 2; x.beginPath();
+    pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke();
+    if (head === false) return;
+    const s = hs || 12, a = pts[pts.length - 2], b = pts[pts.length - 1], g = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    x.fillStyle = col; x.beginPath(); x.moveTo(b[0], b[1]);
+    x.lineTo(b[0] - s * Math.cos(g - 0.42), b[1] - s * Math.sin(g - 0.42));
+    x.lineTo(b[0] - s * Math.cos(g + 0.42), b[1] - s * Math.sin(g + 0.42)); x.closePath(); x.fill();
+  }
+  function along(pts, f) {
+    let L = 0; const s = [];
+    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); s.push(d); L += d; }
+    let r = f * L;
+    for (let i = 0; i < s.length; i++) {
+      if (r <= s[i]) { const q = s[i] ? r / s[i] : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * q, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * q]; }
+      r -= s[i];
+    }
+    return pts[pts.length - 1];
+  }
+  function box(x, X, Y, W, H, stroke, lw, fill) {
+    x.fillStyle = fill || C.deep; x.fillRect(X, Y, W, H);
+    x.strokeStyle = stroke; x.lineWidth = lw || 2; x.strokeRect(X, Y, W, H);
+  }
+  function dot(x, p, r, col) { x.fillStyle = col; x.beginPath(); x.arc(p[0], p[1], r, 0, TAU2); x.fill(); }
+  function ring(x, p, r, col, lw, fill) {
+    x.beginPath(); x.arc(p[0], p[1], r, 0, TAU2);
+    if (fill) { x.fillStyle = fill; x.fill(); }
+    x.strokeStyle = col; x.lineWidth = lw || 2; x.stroke();
+  }
+  function gaussFrom(rnd) {
+    return () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU2 * v); };
+  }
+  /* Vista: disegna la geometria nelle vecchie coordinate (scalate) e il testo a dimensione assoluta */
+  function view(x, s, ox, oy) {
+    return {
+      begin() { x.save(); x.translate(ox, oy); x.scale(s, s); },
+      end() { x.restore(); },
+      txt(t, px, py, o) { label(x, t, ox + s * px, oy + s * py, o); }
+    };
+  }
+  /* Legenda orizzontale: voci {t, col, kind:'line'|'dash'|'box'|'dot'} */
+  function legend(x, items, px, py, size, gap) {
+    x.font = '400 ' + size + 'px ' + FONT.sans;
+    items.forEach(it => {
+      const w = x.measureText(it.t).width;
+      x.strokeStyle = it.col; x.fillStyle = it.col; x.lineWidth = 3;
+      if (it.kind === 'box') x.fillRect(px, py - size * 0.72, 22, size * 0.72);
+      else if (it.kind === 'dot') { x.beginPath(); x.arc(px + 11, py - size * 0.32, 6, 0, TAU2); x.fill(); }
+      else { x.setLineDash(it.kind === 'dash' ? [6, 4] : []); x.beginPath(); x.moveTo(px, py - size * 0.32); x.lineTo(px + 26, py - size * 0.32); x.stroke(); x.setLineDash([]); }
+      label(x, it.t, px + 34, py, { size, color: C.yellow2 });
+      px += 34 + w + (gap || 28);
+    });
+  }
+
+  /* ---------- giocattolo del collasso (condiviso da cv-jepa e cv-coll-bad) ---------- */
+  /* ok = true: con stop-gradient + EMA (le rappresentazioni restano varie)
+     ok = false: senza (collasso verso un punto). seed per le posizioni iniziali. */
+  function makeColl(seed, N, X0, Y0, W, H) {
+    const r = rng(seed), rn = rng(seed + 100);
+    const A = [], P = [], ph = [];
+    for (let i = 0; i < N; i++) { A.push([X0 + 24 + r() * (W - 48), Y0 + 24 + r() * (H - 48)]); P.push(A[i].slice()); ph.push(r() * TAU2); }
+    return { A, P, ph, rn, N };
+  }
+
+  /* ============================================================
+     === cv-jepa · schema V-JEPA (mascheramento automatico) + collasso sano ===
+     Mascherare ~3 s: patch del video, encoder visibile, predittore, encoder target (EMA, stop-gradient), loss L1.
+     In basso: giocattolo "con sg + EMA" (le rappresentazioni restano varie, loss stabile).
+     ============================================================ */
+  demo('cv-jepa', ({ x, w, h }) => {
+    const COLS = 6, ROWS = 4, CS = 30, S = 1.1, OX = 10, OY = -8;
+    const v = view(x, S, OX, OY);
+    const rm = rng(15);
+    let target = [], cur = [], last = 0;
+    function newMask() {
+      target = Array(COLS * ROWS).fill(0); let n = 0;
+      while (n < 10) {
+        const c = Math.floor(rm() * (COLS - 1)), r = Math.floor(rm() * (ROWS - 1));
+        [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b]) => { const i = (r + b) * COLS + c + a; if (!target[i]) { target[i] = 1; n++; } });
+      }
+    }
+    const P1 = [[200, 104], [300, 82]], P2 = [[480, 82], [540, 82]], P3 = [[720, 82], [788, 82], [788, 171]],
+      Q1 = [[110, 194], [110, 300], [300, 300]], Q2 = [[480, 300], [788, 300], [788, 223]];
+    /* giocattolo collasso: area in basso */
+    const TX = 20, TY = 446, TW = 580, TH = 158;
+    const co = makeColl(11, 24, TX, TY, TW, TH);
+    function reset() { newMask(); cur = target.slice(); last = 0; co.P.forEach((p, i) => { p[0] = co.A[i][0]; p[1] = co.A[i][1]; }); }
+    reset();
+    return {
+      reset,
+      step(dt, t) {
+        if (t - last >= 3) { last += 3; newMask(); }
+        for (let i = 0; i < cur.length; i++) cur[i] += (target[i] - cur[i]) * Math.min(1, dt * 7);
+        x.clearRect(0, 0, w, h);
+        v.begin();
+        for (let f = 2; f >= 0; f--) {
+          const ox = 24 + f * 10, oy = 70 - f * 10;
+          for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+            const i = r * COLS + c;
+            x.fillStyle = f ? C.yellow3 : C.yellow2; x.fillRect(ox + c * CS, oy + r * CS, CS - 3, CS - 3);
+            if (cur[i] > 0.01) { x.globalAlpha = cur[i]; x.fillStyle = C.deep; x.fillRect(ox + c * CS - 0.5, oy + r * CS - 0.5, CS - 2, CS - 2); x.globalAlpha = 1; }
+            if (f === 0 && cur[i] > 0.5) { x.strokeStyle = C.whiteDim; x.lineWidth = 1; x.strokeRect(ox + c * CS + 0.5, oy + r * CS + 0.5, CS - 4, CS - 4); }
+          }
+        }
+        [[P1, C.yellow], [P2, C.yellow], [P3, C.yellow], [Q1, C.teal], [Q2, C.teal]].forEach(([p, col]) => {
+          arrow(x, p, col, 2); for (let j = 0; j < 2; j++) dot(x, along(p, (t * 0.4 + j / 2) % 1), 5, col);
+        });
+        box(x, 300, 46, 180, 72, C.yellow); box(x, 540, 46, 180, 72, C.yellow); box(x, 300, 264, 180, 72, C.teal);
+        x.strokeStyle = C.yellow2; x.setLineDash([6, 5]); x.lineWidth = 2; x.beginPath(); x.moveTo(390, 118); x.lineTo(390, 264); x.stroke(); x.setLineDash([]);
+        x.fillStyle = C.deep; x.strokeStyle = C.white; x.lineWidth = 2; x.beginPath(); x.arc(788, 197, 26, 0, TAU2); x.fill(); x.stroke();
+        v.end();
+        v.txt('VIDEO · patch', 24, 24, { font: 'mono', size: 20 });
+        v.txt('scuri = mascherati', 132, 214, { size: 20 });
+        v.txt('x visibile', 226, 140, { size: 20 });
+        v.txt('y = video intero', 130, 284, { size: 20 });
+        v.txt('Encoder E', 314, 80, { font: 'mono', size: 20, color: C.yellow, weight: 700 });
+        v.txt('vede solo x', 314, 106, { size: 20 });
+        v.txt('Predittore P', 554, 80, { font: 'mono', size: 20, color: C.yellow, weight: 700 });
+        v.txt('+ token maschera', 554, 106, { size: 20 });
+        v.txt('Encoder target', 314, 298, { font: 'mono', size: 20, color: C.teal, weight: 700 });
+        v.txt('EMA · vede y', 314, 324, { size: 20 });
+        v.txt('θ̄ ← media di θ', 400, 196, { size: 20 });
+        v.txt('sg = stop-gradient', 500, 336, { font: 'mono', size: 20, color: C.teal });
+        v.txt('L1', 788, 205, { font: 'mono', size: 22, color: C.white, align: 'center', weight: 700 });
+        label(x, 'si confrontano rappresentazioni, non pixel', w - 14, 408, { size: 20, color: C.white, align: 'right' });
+
+        /* giocattolo del collasso, stato sano */
+        x.fillStyle = C.deep; x.fillRect(TX, TY, TW, TH);
+        label(x, 'rappresentazioni · con sg + EMA', TX, TY - 10, { size: 20 });
+        const N = co.N; let cx = 0, cy = 0; co.P.forEach(p => { cx += p[0]; cy += p[1]; }); cx /= N; cy /= N;
+        co.P.forEach((p, i) => {
+          p[0] += (co.A[i][0] - p[0]) * 2 * dt + (co.rn() - 0.5) * 1.2; p[1] += (co.A[i][1] - p[1]) * 2 * dt + (co.rn() - 0.5) * 1.2;
+          dot(x, p, 6, i % 3 ? C.yellow : C.teal);
+        });
+        let disp = 0; co.P.forEach(p => { disp += (p[0] - cx) ** 2 + (p[1] - cy) ** 2; }); disp = Math.sqrt(disp / N);
+        const loss = 0.31 + Math.sin(t * 2.5) * 0.02;
+        label(x, 'loss ' + fmt(loss, 2), TX + TW + 30, TY + 50, { font: 'mono', size: 24, color: C.white });
+        label(x, 'varietà ' + Math.round(disp), TX + TW + 30, TY + 100, { font: 'mono', size: 24, color: C.yellow });
+        label(x, 'resta alta', TX + TW + 30, TY + 140, { size: 20 });
+      }
+    };
+  });
+
+  /* ============================================================
+     === cv-coll-bad · collasso senza stop-gradient né EMA ===
+     Le rappresentazioni convergono a un punto, la loss va a 0 (soluzione banale). Pausa, poi ricomincia.
+     ============================================================ */
+  demo('cv-coll-bad', ({ x, w, h }) => {
+    const X0 = 40, Y0 = 70, W = w - 80, H = 470, N = 48, CYC = 13;
+    const co = makeColl(23, N, X0, Y0, W, H);
+    const hist = [];
+    /* progresso del collasso: 0 sparsi, 1 collassati */
+    const prog = t => { const u = t % CYC; if (u < 1) return 0; if (u < 7.5) return ease((u - 1) / 6.5); if (u < 11) return 1; return 1 - ease((u - 11) / 2); };
+    return {
+      reset() { hist.length = 0; },
+      step(dt, t) {
+        const p = prog(t), c0 = [X0 + W / 2, Y0 + H / 2];
+        x.clearRect(0, 0, w, h);
+        x.fillStyle = C.deep; x.fillRect(X0, Y0, W, H);
+        const pts = co.A.map((a, i) => [lerp(a[0], c0[0], p) + Math.sin(t * 1.3 + co.ph[i]) * 3 * (1 - p), lerp(a[1], c0[1], p) + Math.cos(t * 1.1 + co.ph[i]) * 3 * (1 - p)]);
+        pts.forEach((q, i) => dot(x, q, 9, i % 3 ? C.yellow : C.teal));
+        let cx = 0, cy = 0; pts.forEach(q => { cx += q[0]; cy += q[1]; }); cx /= N; cy /= N;
+        let disp = 0; pts.forEach(q => { disp += (q[0] - cx) ** 2 + (q[1] - cy) ** 2; }); disp = Math.sqrt(disp / N);
+        const loss = 0.31 * (1 - p) + 0.002 * p * 0 + disp / 2000;
+        label(x, 'rappresentazioni dei patch (schema 2D)', X0, Y0 - 16, { size: 24 });
+        label(x, 'loss ' + fmt(Math.max(0, loss), 2), X0, h - 56, { font: 'mono', size: 34, color: C.white });
+        label(x, 'varietà delle rappresentazioni ' + Math.round(disp), X0, h - 14, { font: 'mono', size: 28, color: C.yellow });
+        /* barra della varietà */
+        const bx = 760, bw = 780, d0 = 300;
+        x.fillStyle = C.deep; x.fillRect(bx, h - 62, bw, 18);
+        x.fillStyle = C.yellow; x.fillRect(bx, h - 62, bw * clamp01(disp / d0), 18);
+        label(x, 'varietà', bx, h - 74, { size: 22 });
+        x.fillStyle = C.white; x.fillRect(bx - 1, h - 70, 2, 34);
+        /* andamento della loss */
+        label(x, 'la loss scende a 0: soluzione banale', w - 40, Y0 - 16, { size: 24, align: 'right', color: C.white });
+      }
+    };
+  });
+
+  /* ============================================================
+     === cv-ac-tf / cv-ac-ro · teacher forcing e rollout (V-JEPA 2-AC) ===
+     Frame codificati z (in basso), predittore P con azioni a, predizioni ẑ (in alto), loss L1 tratteggiata.
+     Teacher forcing: P riceve sempre z vero. Rollout: dal secondo passo P riceve la propria predizione.
+     ============================================================ */
+  function makeAC(ro) {
+    return ({ x, w, h }) => {
+      const L = w > 1200 ? 220 : 130, SP = (w - 2 * L) / 4, R = w > 1200 ? 32 : 28, Fs = w > 1200 ? 24 : 22;
+      const Xk = k => L + k * SP;
+      const yH = Math.round(h * 0.16), yP = Math.round(h * 0.49), yZ = Math.round(h * 0.80), BW = 120, BH = 56;
+      const sub = '₀₁₂₃₄', sub1 = '₁₂₃₄';
+      return {
+        step(dt, t) {
+          const act = Math.floor(t / 0.8) % 4;
+          x.clearRect(0, 0, w, h);
+          label(x, 'PREDIZIONI ẑ', 20, yH - R - 14, { font: 'mono', size: 20 });
+          label(x, 'PREDITTORE', 20, yP - BH / 2 - 16, { font: 'mono', size: 20 });
+          label(x, 'FRAME CODIFICATI z = E(x)', 20, yZ + R + 36, { font: 'mono', size: 20 });
+          for (let k = 0; k < 5; k++) {
+            ring(x, [Xk(k), yZ], R, C.white, 2, C.deep);
+            label(x, 'z' + sub[k], Xk(k), yZ + 7, { font: 'mono', size: Fs, color: C.white, align: 'center' });
+          }
+          for (let k = 0; k < 4; k++) {
+            const on = k === act, px = (Xk(k) + Xk(k + 1)) / 2;
+            x.globalAlpha = on ? 1 : 0.35;
+            box(x, px - BW / 2, yP - BH / 2, BW, BH, C.yellow);
+            label(x, 'P', px - 12, yP + 8, { font: 'mono', size: Fs, color: C.yellow, align: 'center', weight: 700 });
+            label(x, 'a' + '₀₁₂₃'[k], px + 26, yP + 8, { font: 'mono', size: 20, color: C.yellow2, align: 'center' });
+            ring(x, [Xk(k + 1), yH], R, C.yellow, 2, C.deep);
+            label(x, 'ẑ' + sub1[k], Xk(k + 1), yH + 7, { font: 'mono', size: Fs, color: C.yellow, align: 'center' });
+            const useOwn = ro && k > 0;
+            const src = useOwn ? [[Xk(k), yH + R], [Xk(k), yP - BH / 2 - 26], [px - 30, yP - BH / 2 - 26], [px - 30, yP - BH / 2]] : [[Xk(k) + 14, yZ - R], [px - 30, yP + BH / 2]];
+            arrow(x, src, useOwn ? C.yellow : C.white, 2.5, true, 13);
+            arrow(x, [[px + 22, yP - BH / 2], [Xk(k + 1) - 18, yH + R]], C.yellow, 2.5, true, 13);
+            x.strokeStyle = C.teal; x.setLineDash([6, 6]); x.lineWidth = 2; x.beginPath(); x.moveTo(Xk(k + 1), yH + R + 4); x.lineTo(Xk(k + 1), yZ - R - 4); x.stroke(); x.setLineDash([]);
+            if (on) label(x, 'L1', Xk(k + 1) + 12, yZ - R - 40, { font: 'mono', size: 22, color: C.teal });
+            x.globalAlpha = 1;
+          }
+        }
+      };
+    };
+  }
+  /* cv-ac-tf */ demo('cv-ac-tf', makeAC(false));
+  /* cv-ac-ro */ demo('cv-ac-ro', makeAC(true));
+
+  /* ============================================================
+     === cv-cem · pianificazione con CEM (ciclo automatico) ===
+     Campioni di traiettorie (grigio), i migliori 8 (giallo), media tratteggiata, percorso eseguito (teal).
+     4 iterazioni, poi si esegue la prima azione e si ripianifica; raggiunto l'obiettivo ne compare uno nuovo.
+     ============================================================ */
+  demo('cv-cem', ({ x, w, h }) => {
+    const T = 3, N = 64, K = 8, STEP = 100, AY0 = 56, AY1 = 570, TICK = 0.28;
+    const rc = rng(77), gs = gaussFrom(rc);
+    let z, zd, goal, mu, sg, samples, elites, iter, hist, acc, done, doneT, status, nEp = 0;
+    const clip = a => { const n = Math.hypot(a[0], a[1]); return n > 1 ? [a[0] / n, a[1] / n] : a; };
+    const roll = seq => { const p = [z.slice()]; let c = z.slice(); seq.forEach(a => { c = [c[0] + a[0] * STEP, c[1] + a[1] * STEP]; p.push(c.slice()); }); return p; };
+    const energy = p => (Math.abs(p[T][0] - goal[0]) + Math.abs(p[T][1] - goal[1])) / 100;
+    function newEp() {
+      z = [110, 490]; zd = z.slice();
+      goal = [700 + rc() * 220, 130 + rc() * 190]; hist = [z.slice()];
+      mu = Array.from({ length: T }, () => [0, 0]); sg = Array.from({ length: T }, () => [1, 1]);
+      samples = []; elites = []; iter = 0; acc = 0; done = false; doneT = 0; status = 'pianifico…'; nEp++;
+    }
+    function iterate() {
+      samples = [];
+      for (let n = 0; n < N; n++) { const seq = mu.map((m, k) => clip([m[0] + sg[k][0] * gs(), m[1] + sg[k][1] * gs()])); const p = roll(seq); samples.push({ seq, p, e: energy(p) }); }
+      samples.sort((a, b) => a.e - b.e); elites = samples.slice(0, K);
+      for (let k = 0; k < T; k++) for (let d = 0; d < 2; d++) {
+        const v = elites.map(e => e.seq[k][d]), m = v.reduce((a, b) => a + b, 0) / K;
+        mu[k][d] = m; sg[k][d] = Math.max(0.05, Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / K));
+      }
+      iter++; status = 'iterazione CEM ' + iter + '/4 · energia ' + fmt(elites[0].e, 2);
+    }
+    function execute() {
+      const a = clip(mu[0]); z = [z[0] + a[0] * STEP, z[1] + a[1] * STEP]; hist.push(z.slice());
+      mu = [mu[1], mu[2], [0, 0]]; sg = Array.from({ length: T }, () => [1, 1]); samples = []; elites = []; iter = 0;
+      status = 'eseguo la prima azione (' + (hist.length - 1) + ')';
+      if (Math.hypot(z[0] - goal[0], z[1] - goal[1]) < 40 || hist.length > 24) { done = true; status = 'obiettivo raggiunto in ' + (hist.length - 1) + ' azioni'; }
+    }
+    return {
+      reset() { nEp = 0; newEp(); },
+      step(dt) {
+        if (done) { doneT += dt; if (doneT > 2.4) newEp(); }
+        else { acc += dt; if (acc > TICK) { acc = 0; iter < 4 ? iterate() : execute(); } }
+        zd[0] += (z[0] - zd[0]) * Math.min(1, dt * 9); zd[1] += (z[1] - zd[1]) * Math.min(1, dt * 9);
+        x.clearRect(0, 0, w, h);
+        legend(x, [{ t: 'campioni', col: C.whiteDim, kind: 'line' }, { t: 'migliori 8', col: C.yellow, kind: 'line' }, { t: 'media', col: C.white, kind: 'dash' }, { t: 'percorso', col: C.teal, kind: 'line' }], 14, 34, 20, 22);
+        x.save(); x.beginPath(); x.rect(0, AY0, w, AY1 - AY0); x.clip();
+        x.strokeStyle = C.border; x.lineWidth = 1;
+        for (let gx = 0; gx <= w; gx += 50) { x.beginPath(); x.moveTo(gx, AY0); x.lineTo(gx, AY1); x.stroke(); }
+        for (let gy = AY0; gy <= AY1; gy += 50) { x.beginPath(); x.moveTo(0, gy); x.lineTo(w, gy); x.stroke(); }
+        x.globalAlpha = 0.28; samples.forEach(s => arrow(x, s.p, C.white, 1.5, false)); x.globalAlpha = 1;
+        elites.forEach(s => arrow(x, s.p, C.yellow, 2.5, false));
+        if (iter) { x.setLineDash([9, 6]); arrow(x, roll(mu.map(clip)), C.white, 3.5, true, 14); x.setLineDash([]); }
+        const path = hist.slice(); path.push(zd.slice());
+        arrow(x, path.length > 1 ? path : [path[0], path[0]], C.teal, 3.5, false);
+        ring(x, goal, 24, C.teal, 3.5); dot(x, goal, 6, C.teal);
+        dot(x, zd, 12, C.yellow);
+        x.restore();
+        label(x, 'z obiettivo', goal[0], goal[1] - 36, { size: 20, color: C.teal, align: 'center' });
+        const near = Math.hypot(goal[0] - zd[0], goal[1] - zd[1]) < 220;
+        label(x, 'stato attuale', zd[0] + (near ? -18 : 18), zd[1] + (near ? 44 : 34), { size: 20, color: C.yellow, align: near ? 'right' : 'left' });
+        label(x, status, 14, h - 18, { font: 'mono', size: 22, color: C.white });
+      }
+    };
+  });
+
+  /* ============================================================
+     === cv-cosmos-time · tempo di pianificazione per azione (Cosmos 4 min vs V-JEPA 2-AC 16 s) ===
+     ============================================================ */
+  demo('cv-cosmos-time', ({ x, w, h }) => {
+    const L = 40, R = w - 190, CYC = 10.5;
+    const X = v => L + v / 240 * (R - L);
+    const rows = [['Cosmos', 240, '4 min', C.yellow3, C.white], ['V-JEPA 2-AC', 16, '16 s', C.yellow, C.yellow]];
+    return {
+      step(dt, t) {
+        const u = t % CYC;
+        const g = u < 0.6 ? 0 : u < 3 ? ease((u - 0.6) / 2.4) : u < 9.6 ? 1 : 1 - ease((u - 9.6) / 0.9);
+        x.clearRect(0, 0, w, h);
+        label(x, 'tempo di pianificazione per azione', L, 60, { size: 24 });
+        rows.forEach((r, i) => {
+          const y = 150 + i * 190, bw = Math.max(4, (X(r[1]) - L) * g);
+          label(x, r[0], L, y - 18, { size: 28, color: C.white });
+          x.fillStyle = r[3]; x.fillRect(L, y, bw, 90);
+          x.globalAlpha = clamp01((g - 0.6) / 0.4);
+          label(x, r[2], L + bw + 14, y + 62, { font: 'mono', size: 34, color: r[4], weight: 700 });
+          x.globalAlpha = 1;
+        });
+        x.strokeStyle = C.border; x.lineWidth = 1.5; x.beginPath(); x.moveTo(L, 120); x.lineTo(L, 540); x.stroke();
+      }
+    };
+  });
+
+  /* ============================================================
+     === cv-cosmos-succ · successo nei compiti (Cosmos vs V-JEPA 2-AC, %) ===
+     ============================================================ */
+  demo('cv-cosmos-succ', ({ x, w, h }) => {
+    const tasks = ['Reach', 'Grasp tazza', 'Grasp scatola', 'P&P tazza', 'P&P scatola'], cos = [80, 0, 20, 0, 0], vj = [100, 60, 20, 80, 50];
+    const L = 130, R = w - 40, T = 50, B = 570, gw = (R - L) / 5, bw = gw * 0.3, CYC = 11;
+    const Y = v => B - v / 100 * (B - T);
+    return {
+      step(dt, t) {
+        const u = t % CYC, fade = u > 10 ? 1 - ease((u - 10) / 1) : 1;
+        x.clearRect(0, 0, w, h);
+        x.strokeStyle = C.border; x.lineWidth = 1.5;
+        [0, 50, 100].forEach(v => { x.beginPath(); x.moveTo(L, Y(v)); x.lineTo(R, Y(v)); x.stroke(); label(x, v + '%', L - 14, Y(v) + 8, { font: 'mono', size: 24, align: 'right' }); });
+        x.strokeStyle = C.yellow2; x.beginPath(); x.moveTo(L, B); x.lineTo(R, B); x.stroke();
+        tasks.forEach((tk, i) => {
+          const cx = L + gw * (i + 0.5), g = ease((u - 0.5 - i * 0.35) / 1.6) * fade;
+          const c = cos[i] * g, v = vj[i] * g;
+          x.fillStyle = C.yellow3; if (c > 0) x.fillRect(cx - bw - 5, Y(c), bw, B - Y(c));
+          x.fillStyle = C.yellow; if (v > 0) x.fillRect(cx + 5, Y(v), bw, B - Y(v));
+          x.globalAlpha = clamp01(g * 2 - 0.8);
+          label(x, Math.round(cos[i]) + '', cx - bw / 2 - 5, Y(c) - 12, { font: 'mono', size: 24, align: 'center', color: C.yellow2 });
+          label(x, Math.round(vj[i]) + '', cx + bw / 2 + 5, Y(v) - 12, { font: 'mono', size: 24, align: 'center', color: C.yellow, weight: 700 });
+          x.globalAlpha = 1;
+          label(x, tk, cx, B + 40, { size: 24, align: 'center', color: C.white });
+        });
+        legend(x, [{ t: 'Cosmos', col: C.yellow3, kind: 'box' }, { t: 'V-JEPA 2-AC', col: C.yellow, kind: 'box' }], L, h - 14, 24, 40);
+      }
+    };
+  });
+
+  /* ============================================================
+     === cv-bayes-typ / cv-bayes-hypo · modello bayesiano (prior largo 1,2 vs 4) ===
+     Prior fisso (giallo), dati sensoriali (teal) che oscillano lentamente, percetto = posterior (bianco).
+     ============================================================ */
+  function makeBayes(SP, big) {
+    return ({ x, w, h }) => {
+      const MP = -2, SL = 1, fs = big ? 24 : 22;
+      const pdf = (v, m, s) => Math.exp(-((v - m) ** 2) / (2 * s * s)) / (s * Math.sqrt(2 * Math.PI));
+      const ps = Math.sqrt(1 / (1 / SP ** 2 + 1 / SL ** 2));
+      const L = 40, R = w - 40, T = big ? 140 : 150, B = h - (big ? 100 : 96);
+      const X = v => L + (v + 6) / 12 * (R - L);
+      const ymax = Math.max(pdf(0, 0, ps), pdf(0, 0, SL), pdf(0, 0, SP)) * 1.1, Y = p => B - p / ymax * (B - T);
+      const fillc = (m, s, col, a, lw) => {
+        x.globalAlpha = a; x.fillStyle = col; x.beginPath(); x.moveTo(X(-6), B);
+        for (let i = 0; i <= 200; i++) { const v = -6 + 12 * i / 200; x.lineTo(X(v), Y(pdf(v, m, s))); }
+        x.lineTo(X(6), B); x.closePath(); x.fill(); x.globalAlpha = 1;
+        x.strokeStyle = col; x.lineWidth = lw; x.beginPath();
+        for (let i = 0; i <= 200; i++) { const v = -6 + 12 * i / 200, px = X(v), py = Y(pdf(v, m, s)); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+        x.stroke();
+      };
+      return {
+        step(dt, t) {
+          const ML = 1.5 + 1.3 * Math.sin(t * TAU2 / 10);
+          const pm = (MP / SP ** 2 + ML / SL ** 2) / (1 / SP ** 2 + 1 / SL ** 2);
+          x.clearRect(0, 0, w, h);
+          x.strokeStyle = C.yellow2; x.lineWidth = 1.5; x.beginPath(); x.moveTo(L, B); x.lineTo(R, B); x.stroke();
+          label(x, 'valore dello stimolo', (L + R) / 2, B + 38, { size: 20, align: 'center' });
+          fillc(MP, SP, C.yellow, 0.15, 4); fillc(ML, SL, C.teal, 0.15, 4); fillc(pm, ps, C.white, 0.12, 4);
+          x.strokeStyle = C.white; x.lineWidth = 2.5; x.setLineDash([8, 6]); x.beginPath(); x.moveTo(X(pm), T - 24); x.lineTo(X(pm), B); x.stroke(); x.setLineDash([]);
+          legend(x, [{ t: 'aspettativa (prior)', col: C.yellow, kind: 'line' }, { t: 'dati sensoriali', col: C.teal, kind: 'line' }, { t: 'percetto', col: C.white, kind: 'dash' }], 20, 36, fs, big ? 44 : 20);
+          label(x, 'distanza percetto-dati: ' + fmt(Math.abs(ML - pm), 2), R, B + 80, { font: 'mono', size: fs, align: 'right', color: C.white });
+        }
+      };
+    };
+  }
+  /* cv-bayes-typ */ demo('cv-bayes-typ', makeBayes(1.2, false));
+  /* cv-bayes-hypo */ demo('cv-bayes-hypo', makeBayes(4, true));
+
+  /* ============================================================
+     === cv-reich-r / cv-reich-l · rilevatore di Reichardt (moto verso destra / sinistra) ===
+     Due recettori A e B, ritardo Δt, due moltiplicatori, sottrazione; il misuratore mostra la direzione preferita.
+     ============================================================ */
+  function makeReich(dir) {
+    return ({ x, w, h }) => {
+      const big = w > 1200, S = big ? 1.2 : 1.0, OX = big ? (w - 960 * S) / 2 : 20, OY = big ? 24 : 30, fs = big ? 22 : 20;
+      const v = view(x, S, OX, OY);
+      const AX = 330, BX = 630, VEL = 300, TAU = (BX - AX) / VEL, OW = 960;
+      const g = d => Math.exp(-((d / 38) ** 2));
+      let t0 = 0, out = 0, buf = [];
+      return {
+        reset() { out = 0; buf = []; },
+        step(dt, t) {
+          const span = 900, bx = dir > 0 ? 60 + ((t * VEL) % span) : OW - 60 - ((t * VEL) % span);
+          const sA = g(bx - AX), sB = g(bx - BX);
+          buf.push([t, sA, sB]); while (buf.length && buf[0][0] < t - TAU - 0.3) buf.shift();
+          let dA = 0, dB = 0;
+          for (let i = buf.length - 1; i >= 0; i--) if (buf[i][0] <= t - TAU) { dA = buf[i][1]; dB = buf[i][2]; break; }
+          const right = dA * sB, left = dB * sA;
+          out += ((right - left) * 3 - out) * Math.min(1, dt * 4);
+          const al = q => 0.25 + 0.75 * Math.min(1, q * 1.5);
+          x.clearRect(0, 0, w, h);
+          const MR = [560, 360], ML = [400, 360], SUB = [480, 450];
+          v.begin();
+          x.fillStyle = C.white; x.fillRect(bx - 10, 30, 20, 70);
+          [[AX, sA], [BX, sB]].forEach(([px, s]) => { x.globalAlpha = al(s); dot(x, [px, 150], 26, C.teal); x.globalAlpha = 1; });
+          box(x, AX - 40, 236, 80, 44, C.yellow2); box(x, BX - 40, 236, 80, 44, C.yellow2);
+          x.globalAlpha = al(sA); arrow(x, [[AX, 176], [AX, 236]], C.teal, 2);
+          x.globalAlpha = al(sB); arrow(x, [[BX, 176], [BX, 236]], C.teal, 2);
+          x.globalAlpha = al(dA); arrow(x, [[AX, 280], [AX, 320], [MR[0] - 20, MR[1] - 14]], C.yellow, 2.5);
+          x.globalAlpha = al(sB); arrow(x, [[BX + 44, 150], [700, 150], [700, MR[1]], [MR[0] + 24, MR[1]]], C.teal, 2);
+          x.globalAlpha = al(dB); arrow(x, [[BX, 280], [BX, 316], [ML[0] + 20, ML[1] - 14]], C.yellow, 2.5);
+          x.globalAlpha = al(sA); arrow(x, [[AX - 44, 150], [260, 150], [260, ML[1]], [ML[0] - 24, ML[1]]], C.teal, 2);
+          x.globalAlpha = 1;
+          [[MR, right], [ML, left]].forEach(([p, q]) => {
+            ring(x, p, 22, C.white, 2, C.deep);
+            x.globalAlpha = al(q * 4); dot(x, p, 16, C.yellow); x.globalAlpha = 1;
+          });
+          arrow(x, [[MR[0], MR[1] + 22], [SUB[0] + 16, SUB[1] - 16]], C.white, 2);
+          arrow(x, [[ML[0], ML[1] + 22], [SUB[0] - 16, SUB[1] - 16]], C.white, 2);
+          ring(x, SUB, 22, C.white, 2, C.deep);
+          const MX = SUB[0], MY = 520, MW = 300, vv = Math.max(-1, Math.min(1, out * 6));
+          x.fillStyle = C.deep; x.fillRect(MX - MW, MY, MW * 2, 20);
+          x.fillStyle = out >= 0 ? C.yellow : C.teal; x.fillRect(MX, MY, vv * MW, 20);
+          x.fillStyle = C.white; x.fillRect(MX - 1, MY - 6, 2, 32);
+          v.end();
+          v.txt('stimolo', bx, 22, { size: fs, align: 'center', color: C.white });
+          [[AX, 'A'], [BX, 'B']].forEach(([px, n]) => v.txt('recettore ' + n, px, 206, { size: fs, align: 'center', color: C.white }));
+          [AX, BX].forEach(px => v.txt('Δt', px, 265, { font: 'mono', size: fs, align: 'center', color: C.white }));
+          [MR, ML].forEach(p => v.txt('×', p[0], p[1] + 9, { size: 30, align: 'center', color: C.white, weight: 500 }));
+          v.txt('+', SUB[0] + 48, SUB[1] - 30, { font: 'mono', size: fs + 4, color: C.white });
+          v.txt('−', SUB[0] - 66, SUB[1] - 30, { font: 'mono', size: fs + 4, color: C.white });
+          v.txt('Σ', SUB[0], SUB[1] + 9, { size: 28, align: 'center', color: C.white, weight: 500 });
+          v.txt('← sinistra', MX - MW, MY - 14, { size: fs });
+          v.txt('destra →', MX + MW, MY - 14, { size: fs, align: 'right' });
+        }
+      };
+    };
+  }
+  /* cv-reich-r */ demo('cv-reich-r', makeReich(1));
+  /* cv-reich-l */ demo('cv-reich-l', makeReich(-1));
+})();
+
+</script>
+<script>
+/* ===========================================
+   DECK: controller della presentazione (Vellum, palco fisso 1920x1080)
+   Navigazione solo da tastiera/touch/rotella, nessuna barra visibile.
+   Tasti: frecce, Spazio, PagSu/PagGiu, Home/End, N note, F schermo intero, E modifica.
+   Dipende da: window.V (core.js) per attivare le animazioni della slide corrente.
+   =========================================== */
+(function () {
+  'use strict';
+
+  /* === STATIC (?static: niente transizioni, per gli screenshot di verifica) === */
+  var params = new URLSearchParams(location.search);
+  if (params.has('static')) document.body.classList.add('static');
+
+  var stage = document.getElementById('deckStage');
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var notesPanel = document.getElementById('notesPanel');
+  var current = -1;
+
+  /* === STAGE SCALE: un'unica trasformazione, letterbox/pillarbox, mai reflow === */
+  function fit() {
+    var f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    var x = (window.innerWidth - 1920 * f) / 2;
+    var y = (window.innerHeight - 1080 * f) / 2;
+    stage.style.transform = 'translate(' + x + 'px, ' + y + 'px) scale(' + f + ')';
+  }
+  fit();
+  window.addEventListener('resize', fit);
+
+  /* === MODIFICA INLINE: ripristino dei testi salvati (prima di generare i pin-note) === */
+  var STORE = 'vedere-il-presente-edits-v3';
+  var EDITABLE = '.slide :is(h1,h2,h3,p,li,td,th):not(.pin)';
+  function editables() { return Array.prototype.slice.call(document.querySelectorAll(EDITABLE)); }
+  function restoreEdits() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+      if (!saved) return;
+      var els = editables();
+      Object.keys(saved).forEach(function (k) { if (els[k]) els[k].innerHTML = saved[k]; });
+    } catch (e) { /* localStorage non disponibile: si continua senza */ }
+  }
+  restoreEdits();
+
+  /* === PIN-NOTE: contatore + nome sezione, generato dai data-attribute === */
+  var numeric = slides.filter(function (s) { return /^\d+$/.test(s.dataset.num); }).length;
+  var reserves = slides.filter(function (s) { return /^R\d+$/.test(s.dataset.num); }).length;
+  slides.forEach(function (s) {
+    if (s.querySelector('.pin')) return; /* la copertina ha il suo pin-note con nome e corso */
+    var isRes = /^R/.test(s.dataset.num);
+    var pin = document.createElement('div');
+    pin.className = 'pin';
+    pin.setAttribute('data-gen', '1');
+    pin.appendChild(document.createTextNode('Pl. ' + s.dataset.num + ' / ' + (isRes ? 'R' + reserves : String(numeric))));
+    pin.appendChild(document.createElement('br'));
+    pin.appendChild(document.createTextNode(s.dataset.section || ''));
+    s.appendChild(pin);
+  });
+
+  /* === LINEA DEL TEMPO IN MILLISECONDI: tacche ogni 10 ms, marcatore rosso a ~70 ms (V1) === */
+  Array.prototype.forEach.call(document.querySelectorAll('svg[data-time]'), function (svg) {
+    var W = 1680, px = function (ms) { return ms / 200 * W; };
+    var h = '<line x1="0" y1="20" x2="' + W + '" y2="20" stroke="rgba(237,230,214,.45)" stroke-width="1.2"/>';
+    for (var ms = 0; ms <= 200; ms += 10) {
+      var big = ms % 50 === 0;
+      h += '<line x1="' + px(ms) + '" y1="20" x2="' + px(ms) + '" y2="' + (big ? 36 : 28) + '" stroke="rgba(237,230,214,' + (big ? .7 : .35) + ')" stroke-width="1.2"/>';
+      if (big) h += '<text x="' + px(ms) + '" y="58" fill="rgba(237,230,214,.55)" font-family="IBM Plex Mono" font-size="15" letter-spacing="2" text-anchor="' + (ms === 0 ? 'start' : ms === 200 ? 'end' : 'middle') + '">' + ms + ' ms</text>';
+    }
+    h += '<line x1="' + px(70) + '" y1="2" x2="' + px(70) + '" y2="38" stroke="#E5533A" stroke-width="3"/><text x="' + (px(70) + 10) + '" y="12" fill="#E5533A" font-family="IBM Plex Mono" font-size="15" letter-spacing="2">V1</text>';
+    svg.innerHTML = h;
+  });
+
+  /* === REVEAL: ritardo a scaglioni in ordine di documento === */
+  slides.forEach(function (s) {
+    Array.prototype.forEach.call(s.querySelectorAll('.reveal'), function (el, i) {
+      el.style.setProperty('--i', i);
+    });
+  });
+
+  /* === NOTE DEL RELATORE === */
+  function renderNotes() {
+    var n = slides[current] && slides[current].querySelector('aside.notes');
+    notesPanel.innerHTML = '<div class="nt">Note per chi parla</div>' + (n ? n.innerHTML : '');
+  }
+  function toggleNotes() {
+    notesPanel.classList.toggle('show');
+    renderNotes();
+  }
+
+  /* === NAVIGAZIONE === */
+  function show(i, noHash) {
+    i = Math.max(0, Math.min(i, slides.length - 1));
+    if (i === current) return;
+    var prev = slides[current];
+    if (prev) { prev.classList.remove('active', 'visible'); }
+    current = i;
+    var el = slides[i];
+    el.classList.add('active');
+    if (document.body.classList.contains('static')) {
+      el.classList.add('visible');
+    } else {
+      void el.offsetWidth; /* forza il layout: i .reveal partono da opacity 0 */
+      requestAnimationFrame(function () { el.classList.add('visible'); });
+    }
+    if (!noHash && el.id) {
+      try { history.replaceState(null, '', '#' + el.id); } catch (e) { location.hash = el.id; }
+    }
+    renderNotes();
+    if (window.V) window.V.activate(el);
+  }
+  function go(d) { show(current + d); }
+  function fromHash() {
+    var id = location.hash.replace(/^#/, '');
+    var idx = slides.findIndex(function (s) { return s.id === id; });
+    return idx;
+  }
+  window.addEventListener('hashchange', function () {
+    var idx = fromHash();
+    if (idx >= 0) show(idx, true);
+  });
+
+  /* === TASTIERA === */
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    var typing = t && (t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
+    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+      if (editor.isActive) { e.preventDefault(); editor.download(); }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (typing) { if (e.key === 'Escape') { t.blur(); } return; }
+    switch (e.key) {
+      case 'ArrowRight': case 'ArrowDown': case 'PageDown': go(1); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp': go(-1); break;
+      case ' ': go(e.shiftKey ? -1 : 1); break;
+      case 'Home': show(0); break;
+      case 'End': show(slides.length - 1); break;
+      case 'n': case 'N': toggleNotes(); break;
+      case 'f': case 'F':
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+        break;
+      case 'e': case 'E': editor.toggle(); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+
+  /* === TOUCH: swipe orizzontale === */
+  var tx = null, ty = null;
+  document.addEventListener('touchstart', function (e) {
+    tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (tx === null) return;
+    var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+    tx = ty = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  /* === ROTELLA DEL MOUSE (con debounce) === */
+  var wheelLock = false;
+  document.addEventListener('wheel', function (e) {
+    if (notesPanel.classList.contains('show') && notesPanel.contains(e.target)) return;
+    if (wheelLock || Math.abs(e.deltaY) < 8) return;
+    wheelLock = true;
+    go(e.deltaY > 0 ? 1 : -1);
+    setTimeout(function () { wheelLock = false; }, 600);
+  }, { passive: true });
+
+  /* === MODIFICA INLINE: attivazione, salvataggio automatico, Ctrl+S === */
+  var editor = {
+    isActive: false,
+    toggle: function () {
+      this.isActive = !this.isActive;
+      document.body.classList.toggle('editing', this.isActive);
+      toggleBtn.classList.toggle('active', this.isActive);
+      toggleBtn.classList.toggle('show', this.isActive);
+      editables().forEach(function (el) {
+        if (editor.isActive) el.setAttribute('contenteditable', 'true');
+        else el.removeAttribute('contenteditable');
+      });
+      if (!this.isActive && document.activeElement) document.activeElement.blur();
+    },
+    save: function () {
+      try {
+        var out = {};
+        editables().forEach(function (el, i) { out[i] = el.innerHTML; });
+        localStorage.setItem(STORE, JSON.stringify(out));
+      } catch (e) { /* ignorato */ }
+    },
+    download: function () {
+      var clone = document.documentElement.cloneNode(true);
+      clone.querySelectorAll('[contenteditable]').forEach(function (n) { n.removeAttribute('contenteditable'); });
+      clone.querySelectorAll('.pin[data-gen]').forEach(function (n) { n.remove(); });
+      clone.querySelectorAll('canvas').forEach(function (n) { n.removeAttribute('width'); n.removeAttribute('height'); n.removeAttribute('style'); });
+      clone.querySelectorAll('.slide').forEach(function (n) { n.classList.remove('active', 'visible'); });
+      var st = clone.querySelector('#deckStage'); if (st) st.removeAttribute('style');
+      var np = clone.querySelector('#notesPanel'); if (np) { np.innerHTML = ''; np.classList.remove('show'); }
+      var b = clone.querySelector('body'); if (b) b.className = '';
+      var tg = clone.querySelector('#editToggle'); if (tg) tg.className = 'edit-toggle';
+      var html = '<!DOCTYPE html>\n' + clone.outerHTML;
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      a.download = 'vedere-il-presente.html';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    }
+  };
+  var toggleBtn = document.getElementById('editToggle');
+  var hotzone = document.querySelector('.edit-hotzone');
+  var hideTimeout = null;
+  function scheduleHide() {
+    hideTimeout = setTimeout(function () { if (!editor.isActive) toggleBtn.classList.remove('show'); }, 400);
+  }
+  toggleBtn.addEventListener('click', function () { editor.toggle(); });
+  hotzone.addEventListener('mouseenter', function () { clearTimeout(hideTimeout); toggleBtn.classList.add('show'); });
+  hotzone.addEventListener('mouseleave', scheduleHide);
+  toggleBtn.addEventListener('mouseenter', function () { clearTimeout(hideTimeout); });
+  toggleBtn.addEventListener('mouseleave', scheduleHide);
+  hotzone.addEventListener('click', function () { editor.toggle(); });
+  document.addEventListener('input', function (e) {
+    if (editor.isActive && e.target.isContentEditable) editor.save();
+  });
+
+  /* === AVVIO: apre la slide indicata dall'hash (es. #s-07a), altrimenti la prima === */
+  var start = fromHash();
+  show(start >= 0 ? start : 0, start < 0 ? false : true);
+})();
+
+</script>
+</body>
+</html>
